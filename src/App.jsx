@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase } from './supabaseClient'
+import { supabase, supabaseConfigured } from './supabaseClient'
 import Library from './Library'
 import Recommended from './Recommended'
 import Checkouts from './Checkouts'
@@ -15,6 +15,7 @@ export default function App() {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    if (!supabase) return
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data: listener } = supabase.auth.onAuthStateChange((_event, s) =>
       setSession(s)
@@ -23,7 +24,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (!session) return
+    if (!session || !supabase) return
     supabase
       .from('profiles')
       .select('role')
@@ -41,6 +42,19 @@ export default function App() {
   function go(next) {
     setOpenBookId(null)
     setView(next)
+  }
+
+  if (!supabaseConfigured) {
+    return (
+      <div style={{ maxWidth: 520, margin: '4rem auto', padding: '0 1rem' }}>
+        <h1>Our Library</h1>
+        <p>
+          Configure <code>VITE_SUPABASE_URL</code> and{' '}
+          <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> in <code>.env.local</code>{' '}
+          to connect this app to its new database.
+        </p>
+      </div>
+    )
   }
 
   function openBook(id) {
