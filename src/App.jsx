@@ -7,7 +7,7 @@ import Import from './Import'
 
 export default function App() {
   const [session, setSession] = useState(null)
-  const [isAdmin, setIsAdmin] = useState(false)
+  const [profile, setProfile] = useState(null)
   const [view, setView] = useState('personal')
   const [openBookId, setOpenBookId] = useState(null)
   const [email, setEmail] = useState('')
@@ -28,13 +28,41 @@ export default function App() {
 
   useEffect(() => {
     if (!session || !supabase) return
+    let cancelled = false
     supabase
       .from('profiles')
-      .select('role')
+      .select('role, library_key')
       .eq('id', session.user.id)
       .single()
-      .then(({ data }) => setIsAdmin(data?.role === 'admin'))
+      .then(({ data, error }) => {
+        if (cancelled) return
+        setProfile({
+          userId: session.user.id,
+          role: data?.role || '',
+          libraryKey: data?.library_key || '',
+          error: error?.message || '',
+        })
+      })
+    return () => {
+      cancelled = true
+    }
   }, [session])
+
+  const currentProfile =
+    profile?.userId === session?.user.id ? profile : null
+  const isAdmin = currentProfile?.role === 'admin'
+  const libraryKey = currentProfile?.libraryKey || ''
+  const profileError = currentProfile?.error || ''
+  const libraryName =
+    libraryKey === 'kats'
+      ? "Kat's Library"
+      : libraryKey === 'kass'
+        ? "KK's Library"
+        : 'Library'
+
+  useEffect(() => {
+    document.title = session ? libraryName : 'Library sign in'
+  }, [session, libraryName])
 
   async function submitAuth(e) {
     e.preventDefault()
@@ -95,7 +123,7 @@ export default function App() {
   if (!session) {
     return (
       <div style={{ maxWidth: 360, margin: '4rem auto', padding: '0 1rem' }}>
-        <h1>KK's Library</h1>
+        <h1>Library sign in</h1>
         <form onSubmit={submitAuth} style={{ display: 'grid', gap: 8 }}>
           <input
             type="email"
@@ -151,7 +179,7 @@ export default function App() {
 
   return (
     <div style={{ width: '100%', maxWidth: 1600, margin: '2rem auto', padding: '0 1rem', boxSizing: 'border-box' }}>
-      <h1>KK's Library</h1>
+      <h1>{libraryName}</h1>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
         <button onClick={() => go('personal')}>My library</button>
         <button onClick={() => go('library')}>Shared catalogue</button>
@@ -159,7 +187,20 @@ export default function App() {
         {isAdmin && <button onClick={() => go('import')}>Import</button>}
         <button onClick={() => supabase.auth.signOut()}>Sign out</button>
       </div>
-      {view === 'personal' && <AccountLibrary />}
+      {profileError ? (
+        <p style={{ color: 'tomato', textAlign: 'center' }}>
+          Couldn't load your account profile: {profileError}
+        </p>
+      ) : (
+        view === 'personal' &&
+        (currentProfile ? (
+          <AccountLibrary libraryKey={libraryKey} />
+        ) : (
+          <p className="muted" style={{ textAlign: 'center' }}>
+            Loading your account...
+          </p>
+        ))
+      )}
       {view === 'library' && <Library userId={session.user.id} openBookId={openBookId} />}
       {view === 'recommended' && (
         <Recommended userId={session.user.id} onOpen={openBook} />

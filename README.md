@@ -32,15 +32,21 @@ initial photo-derived title records.
    table. Replace `KATS_ACCOUNT_EMAIL` with the exact email for Kats's existing
    Supabase Auth account. The separate `kass_library` table is not populated
    by this script.
-5. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
+5. Run [`.github/workflows/supabase/assign-library-owners.sql`](.github/workflows/supabase/assign-library-owners.sql)
+   after replacing `KASS_ACCOUNT_EMAIL` and `KATS_ACCOUNT_EMAIL` with their
+   distinct Supabase Auth emails. It assigns each profile to its own library
+   (creating profile rows if needed) and adds the original 48 photo-derived
+   titles to KK's private library. It does not remove those titles from the
+   shared catalogue or modify Kat's 203-row Goodreads import.
+6. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_PUBLISHABLE_KEY` from the connected project's API settings.
    Never put a `service_role` or secret key in this frontend app.
-6. Users can choose **Create a new account** on the app's sign-in screen and
+7. Users can choose **Create a new account** on the app's sign-in screen and
    register with an email and password (at least 6 characters). The database
    trigger creates each user's profile with the `member` role. If email
    confirmation is enabled, add `https://bbleechh.github.io/kk-library/` to
    Supabase Authentication's allowed redirect URLs.
-7. To designate an administrator, promote that account's profile in the SQL
+8. To designate an administrator, promote that account's profile in the SQL
    Editor after the user has registered:
 
    ```sql
@@ -51,7 +57,7 @@ initial photo-derived title records.
    );
    ```
 
-8. Install dependencies and run the app:
+9. Install dependencies and run the app:
 
    ```sh
    npm install
@@ -79,9 +85,10 @@ The matching covers are in [`public/covers/kats/`](public/covers/kats/). Each
 cover's basename is exactly its crosswalk `New File Name`; row-number folders
 preserve all editions where that name repeats. The seed SQL stores absolute
 GitHub Pages image URLs, so deploy the repository assets before expecting
-covers to load in the app. **My library** reads the signed-in user's rows from
-`kats_library` or `kass_library` under row-level security; **Shared catalogue**
-continues to use the normalized shared catalogue tables.
+covers to load in the app. **My library** reads only the table selected by the
+signed-in user's `profiles.library_key` (`kats_library` for Kat or
+`kass_library` for KK), with row-level security still restricting rows to that
+user. **Shared catalogue** remains visible to both accounts.
 
 ## Build and lint
 
