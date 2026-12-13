@@ -3,7 +3,10 @@ import { supabase } from './supabaseClient'
 import { Cover } from './Library'
 import './Library.css'
 
-const TABLES = ['kats_library', 'kass_library']
+const TABLE_BY_LIBRARY = {
+  kass: 'kass_library',
+  kats: 'kats_library',
+}
 const COLUMNS = [
   'book_id',
   'goodreads_row',
@@ -44,17 +47,10 @@ async function fetchTable(table) {
   }
 }
 
-async function fetchAccountLibrary() {
-  const libraries = await Promise.all(
-    TABLES.map(async (table) => ({ table, rows: await fetchTable(table) }))
-  )
-  const populated = libraries.filter(({ rows }) => rows.length)
-  if (populated.length > 1) {
-    throw new Error(
-      'This account has rows in both personal-library tables. Keep each account assigned to one table.'
-    )
-  }
-  return populated[0] || { table: 'kats_library', rows: [] }
+async function fetchAccountLibrary(libraryKey) {
+  const table = TABLE_BY_LIBRARY[libraryKey]
+  if (!table) throw new Error('This account has no assigned personal library.')
+  return { table, rows: await fetchTable(table) }
 }
 
 const normalize = (value) => (value || '').toLocaleLowerCase()
@@ -182,10 +178,10 @@ function PersonalDetails({ book, onSave, onClose }) {
   )
 }
 
-export default function AccountLibrary() {
+export default function AccountLibrary({ libraryKey }) {
   const [table, setTable] = useState('')
   const [books, setBooks] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loadedLibrary, setLoadedLibrary] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
@@ -195,25 +191,28 @@ export default function AccountLibrary() {
   const [ratingMin, setRatingMin] = useState('')
   const [sort, setSort] = useState('title')
   const [selected, setSelected] = useState(null)
+  const loading = Boolean(libraryKey) && loadedLibrary !== libraryKey
 
   useEffect(() => {
     let cancelled = false
-    fetchAccountLibrary()
+    if (!libraryKey) return
+    fetchAccountLibrary(libraryKey)
       .then((result) => {
         if (cancelled) return
         setTable(result.table)
         setBooks(result.rows)
+        setError('')
+        setLoadedLibrary(libraryKey)
       })
       .catch((cause) => {
-        if (!cancelled) setError(cause.message)
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (cancelled) return
+        setError(cause.message)
+        setLoadedLibrary(libraryKey)
       })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [libraryKey])
 
   const shelves = useMemo(
     () => [...new Set(books.flatMap((book) => book.shelves || []))].sort(),
@@ -283,12 +282,21 @@ export default function AccountLibrary() {
 
   const hasFilters = query || shelf || format || status || ratingMin
 
+  if (!libraryKey) {
+    return (
+      <p className="muted" style={{ textAlign: 'center' }}>
+        This account has not been assigned a personal library yet.
+      </p>
+    )
+  }
   if (loading) return <p>Loading your personal library...</p>
   if (error) return <p style={{ color: 'tomato', textAlign: 'center' }}>{error}</p>
 
   return (
     <div>
-      <h2 style={{ textAlign: 'center' }}>My library</h2>
+      <h2 style={{ textAlign: 'center' }}>
+        {libraryKey === 'kats' ? "Kat's Library" : "KK's Library"}
+      </h2>
       <div className="library-toolbar">
         <input
           type="search"

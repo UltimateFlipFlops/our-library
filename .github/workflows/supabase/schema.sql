@@ -3,6 +3,7 @@ create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null,
   role text not null default 'member' check (role in ('admin','member')),
+  library_key text check (library_key in ('kass','kats')),
   created_at timestamptz not null default now()
 );
 
