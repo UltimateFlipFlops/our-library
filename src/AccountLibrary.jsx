@@ -1,44 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { Cover } from './Library'
+import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
 import './Library.css'
-
-const TABLE_BY_LIBRARY = {
-  kass: 'kass_library',
-  kats: 'kats_library',
-}
-const COLUMNS = [
-  'book_id',
-  'goodreads_row',
-  'book_title',
-  'book_author',
-  'book_summary',
-  'chapter_count',
-  'chapter_count_source',
-  'chapter_count_checked_at',
-  'chapter_notes',
-  'isbn',
-  'isbn13',
-  'asin',
-  'pages',
-  'avg_rating',
-  'date_pub',
-  'shelves',
-  'date_started',
-  'book_read_at',
-  'goodreads_date_added',
-  'format',
-  'cover_file_name',
-  'cover_url',
-  'status',
-  'my_rating',
-  'book_current_value',
-  'estimated_value_min',
-  'estimated_value_max',
-  'estimated_value_source',
-  'estimated_value_checked_at',
-  'book_notes',
-].join(',')
 
 async function fetchTable(table) {
   const pageSize = 1000
@@ -65,6 +29,8 @@ const normalize = (value) => (value || '').toLocaleLowerCase()
 
 function PersonalDetails({ book, onSave, onClose }) {
   const [chapter, setChapter] = useState('')
+  const [pdfLink, setPdfLink] = useState(null)
+  const [pdfError, setPdfError] = useState(null)
   const [estimate, setEstimate] = useState({
     minimum: book.estimated_value_min ?? '',
     maximum: book.estimated_value_max ?? '',
@@ -94,6 +60,38 @@ function PersonalDetails({ book, onSave, onClose }) {
           <h2>{book.book_title}</h2>
           <p className="muted">{book.book_author || 'Unknown author'}</p>
           <p>{book.book_summary || <span className="muted">No summary available</span>}</p>
+          {book.book_pdf_path && (
+            <div className="shelf-field">
+              <button
+                type="button"
+                onClick={async () => {
+                  setPdfLink(null)
+                  setPdfError('')
+                  const { data, error } = await supabase.storage
+                    .from('library-pdfs')
+                    .createSignedUrl(book.book_pdf_path, 300)
+                  if (error) {
+                    setPdfError({
+                      path: book.book_pdf_path,
+                      message: `Couldn't open this PDF: ${error.message}`,
+                    })
+                    return
+                  }
+                  setPdfLink({ path: book.book_pdf_path, url: data.signedUrl })
+                }}
+              >
+                Create secure PDF link
+              </button>
+              {pdfLink?.path === book.book_pdf_path && (
+                <a href={pdfLink.url} target="_blank" rel="noreferrer">
+                  Open book PDF
+                </a>
+              )}
+              {pdfError?.path === book.book_pdf_path && (
+                <p role="alert" className="form-error">{pdfError.message}</p>
+              )}
+            </div>
+          )}
           <p className="muted">
             {book.chapter_count && <>{book.chapter_count} chapters · </>}
             {book.isbn13 && <>ISBN-13: {book.isbn13} · </>}
@@ -103,15 +101,6 @@ function PersonalDetails({ book, onSave, onClose }) {
             {book.format}
           </p>
           <div className="research-links">
-            <a
-              href={`https://www.google.com/search?q=${encodeURIComponent(
-                `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} chapter count`
-              )}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Search chapter count
-            </a>
             <a
               href={`https://www.google.com/search?q=${encodeURIComponent(
                 `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} used book price`
@@ -133,40 +122,19 @@ function PersonalDetails({ book, onSave, onClose }) {
           <label className="shelf-field">
             Chapter count
             <input
+              key={`${book.book_id}:${book.chapter_count ?? ''}`}
               type="number"
               min="0"
               step="1"
-              value={book.chapter_count ?? ''}
+              defaultValue={book.chapter_count ?? ''}
               placeholder="Not researched"
               onBlur={(event) => {
-                const value = event.target.value
-                const chapterCount = value === '' ? null : Number(value)
-                if (chapterCount !== book.chapter_count)
-                  onSave(book, { chapter_count: chapterCount })
+                const rawValue = event.currentTarget.value
+                const value = rawValue === '' ? null : Number(rawValue)
+                if (value !== null && (!Number.isInteger(value) || value < 0)) return
+                if (value !== book.chapter_count)
+                  onSave(book, { chapter_count: value })
               }}
-            />
-          </label>
-          <label className="shelf-field">
-            Chapter-count source URL
-            <input
-              type="url"
-              value={book.chapter_count_source || ''}
-              placeholder="Source URL"
-              onBlur={(event) => {
-                const value = event.target.value.trim() || null
-                if (value !== (book.chapter_count_source || null))
-                  onSave(book, { chapter_count_source: value })
-              }}
-            />
-          </label>
-          <label className="shelf-field">
-            Chapter count checked on
-            <input
-              type="date"
-              value={book.chapter_count_checked_at || ''}
-              onChange={(event) =>
-                onSave(book, { chapter_count_checked_at: event.target.value || null })
-              }
             />
           </label>
           {Number(book.chapter_count) > 0 && (

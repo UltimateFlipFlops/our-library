@@ -75,6 +75,11 @@ create table if not exists public.kats_library (
 );
 
 alter table public.kass_library
+  add column if not exists book_pdf_path text;
+alter table public.kats_library
+  add column if not exists book_pdf_path text;
+
+alter table public.kass_library
   add column if not exists goodreads_row integer,
   add column if not exists book_summary text,
   add column if not exists isbn text,
@@ -198,6 +203,16 @@ create table if not exists public.account_book_releases (
 create index if not exists account_book_releases_owner_release_date_idx
   on public.account_book_releases (user_id, release_date);
 
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('library-covers', 'library-covers', true, 15728640,
+   array['image/jpeg', 'image/png', 'image/webp']),
+  ('library-pdfs', 'library-pdfs', false, 52428800, array['application/pdf'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
+
 alter table public.account_book_releases enable row level security;
 grant select, insert, update, delete on public.account_book_releases to authenticated;
 
@@ -252,6 +267,98 @@ begin
       on public.kats_library for all to authenticated
       using (user_id = (select auth.uid()))
       with check (user_id = (select auth.uid()));
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users upload own library covers'
+  ) then
+    create policy "users upload own library covers" on storage.objects
+      for insert to authenticated
+      with check (
+        bucket_id = 'library-covers'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users replace own library covers'
+  ) then
+    create policy "users replace own library covers" on storage.objects
+      for update to authenticated
+      using (
+        bucket_id = 'library-covers'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      )
+      with check (
+        bucket_id = 'library-covers'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users delete own library covers'
+  ) then
+    create policy "users delete own library covers" on storage.objects
+      for delete to authenticated
+      using (
+        bucket_id = 'library-covers'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users read own library pdfs'
+  ) then
+    create policy "users read own library pdfs" on storage.objects
+      for select to authenticated
+      using (
+        bucket_id = 'library-pdfs'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users upload own library pdfs'
+  ) then
+    create policy "users upload own library pdfs" on storage.objects
+      for insert to authenticated
+      with check (
+        bucket_id = 'library-pdfs'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users replace own library pdfs'
+  ) then
+    create policy "users replace own library pdfs" on storage.objects
+      for update to authenticated
+      using (
+        bucket_id = 'library-pdfs'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      )
+      with check (
+        bucket_id = 'library-pdfs'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
+  end if;
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'storage' and tablename = 'objects'
+      and policyname = 'users delete own library pdfs'
+  ) then
+    create policy "users delete own library pdfs" on storage.objects
+      for delete to authenticated
+      using (
+        bucket_id = 'library-pdfs'
+        and (storage.foldername(name))[1] = (select auth.uid())::text
+      );
   end if;
 end;
 $$;

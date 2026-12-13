@@ -23,8 +23,8 @@ initial photo-derived title records.
 2. Run [`.github/workflows/supabase/kats-library-schema.sql`](.github/workflows/supabase/kats-library-schema.sql)
    to create or upgrade the account-isolated `kats_library` and `kass_library`
    tables. The migration adds Goodreads and book-feature fields, the private
-   upcoming-releases table, and their RLS policies. Rerun after pulling schema
-   updates; it is safe to rerun.
+   upcoming-releases table, private PDF storage, cover storage, and their RLS
+   policies. Rerun after pulling schema updates; it is safe to rerun.
 3. Run [`.github/workflows/supabase/seed-book-titles.sql`](.github/workflows/supabase/seed-book-titles.sql)
    to add the initial inventory. It skips existing title/author matches and
    can also be run against the current database without duplicating migrated
@@ -107,6 +107,16 @@ so no unsupported market values or chapter counts are prefilled.
 The **Upcoming releases** tab stores a user's expected books, including order
 date, retailer, release date, special-edition flag, ISBN, and notes. These
 records live in a separate table with per-user row-level security.
+
+## Local drop-folder importer
+
+The local watcher in [`drop-folder/README.md`](drop-folder/README.md) imports
+book metadata plus cover images and private PDFs into the signed-in user's
+assigned library. It previews changes and requires confirmation; it never
+commits personal files to Git or triggers a website deployment. Apply the
+latest Supabase migration before using it. The app and importer share their
+library column contract in `src/librarySchema.js`; keep it aligned with both
+SQL schema files whenever library columns change.
 
 ## Build and lint
 

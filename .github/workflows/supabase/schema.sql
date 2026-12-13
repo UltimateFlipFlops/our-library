@@ -48,6 +48,7 @@ create table public.kass_library (
   format text,
   cover_file_name text,
   cover_url text,
+  book_pdf_path text,
   book_current_value numeric,
   estimated_value_min numeric check (estimated_value_min >= 0),
   estimated_value_max numeric check (estimated_value_max >= estimated_value_min),
@@ -84,6 +85,7 @@ create table public.kats_library (
   format text,
   cover_file_name text,
   cover_url text,
+  book_pdf_path text,
   book_current_value numeric,
   estimated_value_min numeric check (estimated_value_min >= 0),
   estimated_value_max numeric check (estimated_value_max >= estimated_value_min),
@@ -143,6 +145,16 @@ create table public.account_book_releases (
 
 create index account_book_releases_owner_release_date_idx
   on public.account_book_releases (user_id, release_date);
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values
+  ('library-covers', 'library-covers', true, 15728640,
+   array['image/jpeg', 'image/png', 'image/webp']),
+  ('library-pdfs', 'library-pdfs', false, 52428800, array['application/pdf'])
+on conflict (id) do update
+set public = excluded.public,
+    file_size_limit = excluded.file_size_limit,
+    allowed_mime_types = excluded.allowed_mime_types;
 
 create index books_title_idx on public.books (lower(title));
 create index books_categories_idx on public.books using gin (categories);
@@ -224,6 +236,56 @@ create policy "kats reads and edits own library" on public.kats_library
 create policy "users manage own book releases" on public.account_book_releases
   for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "users upload own library covers" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'library-covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+create policy "users replace own library covers" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'library-covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'library-covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+create policy "users delete own library covers" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'library-covers'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+create policy "users read own library pdfs" on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'library-pdfs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+create policy "users upload own library pdfs" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'library-pdfs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+create policy "users replace own library pdfs" on storage.objects
+  for update to authenticated
+  using (
+    bucket_id = 'library-pdfs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  )
+  with check (
+    bucket_id = 'library-pdfs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
+create policy "users delete own library pdfs" on storage.objects
+  for delete to authenticated
+  using (
+    bucket_id = 'library-pdfs'
+    and (storage.foldername(name))[1] = (select auth.uid())::text
+  );
 create policy "own list items" on public.list_items
   for all to authenticated
   using (exists (select 1 from public.lists l
