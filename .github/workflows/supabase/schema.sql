@@ -26,6 +26,9 @@ create table public.user_books (
   book_id uuid not null references public.books(id) on delete cascade,
   status text not null default 'unread' check (status in ('unread','reading','read')),
   my_rating smallint check (my_rating between 1 and 5),
+  read_at date,
+  current_value numeric,
+  notes text,
   updated_at timestamptz not null default now(),
   primary key (user_id, book_id)
 );
@@ -44,20 +47,6 @@ create table public.list_items (
   primary key (list_id, book_id)
 );
 
-create table public.checkouts (
-  id uuid primary key default gen_random_uuid(),
-  book_id uuid not null references public.books(id) on delete cascade,
-  borrower_id uuid references public.profiles(id),
-  borrower_name text,
-  checked_out_at timestamptz not null default now(),
-  due_date date,
-  returned_at timestamptz,
-  check (borrower_id is not null or borrower_name is not null)
-);
-
--- A book can only be checked out once at a time
-create unique index one_active_checkout_per_book
-  on public.checkouts (book_id) where returned_at is null;
 create index books_title_idx on public.books (lower(title));
 create index books_categories_idx on public.books using gin (categories);
 
@@ -99,7 +88,6 @@ alter table public.books      enable row level security;
 alter table public.user_books enable row level security;
 alter table public.lists      enable row level security;
 alter table public.list_items enable row level security;
-alter table public.checkouts  enable row level security;
 
 -- Profiles: everyone signed in can see names; you can edit only your own name
 create policy "profiles readable" on public.profiles
@@ -134,20 +122,6 @@ create policy "own list items" on public.list_items
   with check (exists (select 1 from public.lists l
                       where l.id = list_items.list_id and l.user_id = (select auth.uid())));
 
--- Checkouts: everyone can see who has what; you check out and return for yourself,
--- admins can do it for anyone (including guests without accounts)
-create policy "checkouts readable" on public.checkouts
-  for select to authenticated using (true);
-create policy "check out" on public.checkouts
-  for insert to authenticated
-  with check (borrower_id = (select auth.uid()) or public.is_admin());
-create policy "return book" on public.checkouts
-  for update to authenticated
-  using (borrower_id = (select auth.uid()) or public.is_admin())
-  with check (borrower_id = (select auth.uid()) or public.is_admin());
-create policy "admins delete checkouts" on public.checkouts
-  for delete to authenticated using (public.is_admin());
-
 -- ========== PERMISSIONS (signed-in users only, nothing for anonymous visitors) ==========
 grant select on public.profiles to authenticated;
 grant update (display_name) on public.profiles to authenticated;
@@ -155,6 +129,4 @@ grant select, insert, update, delete on public.books to authenticated;
 grant select, insert, update, delete on public.user_books to authenticated;
 grant select, insert, update, delete on public.lists to authenticated;
 grant select, insert, update, delete on public.list_items to authenticated;
-grant select, insert, delete on public.checkouts to authenticated;
-grant update (returned_at, due_date) on public.checkouts to authenticated;
 alter table public.books add column ol_work_key text unique;

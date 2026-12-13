@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { supabase, supabaseConfigured } from './supabaseClient'
 import Library from './Library'
 import Recommended from './Recommended'
-import Checkouts from './Checkouts'
 import Import from './Import'
 
 export default function App() {
@@ -155,17 +154,13 @@ export default function App() {
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
         <button onClick={() => go('library')}>Library</button>
         <button onClick={() => go('recommended')}>Recommended</button>
-        <button onClick={() => go('checkouts')}>Checkouts</button>
         {isAdmin && <button onClick={() => go('import')}>Import</button>}
         <button onClick={() => supabase.auth.signOut()}>Sign out</button>
       </div>
-      {view === 'library' && (
-        <Library userId={session.user.id} isAdmin={isAdmin} openBookId={openBookId} />
-      )}
+      {view === 'library' && <Library userId={session.user.id} openBookId={openBookId} />}
       {view === 'recommended' && (
         <Recommended userId={session.user.id} onOpen={openBook} />
       )}
-      {view === 'checkouts' && <Checkouts userId={session.user.id} isAdmin={isAdmin} />}
       {view === 'import' && isAdmin && <Import />}
     </div>
   )
