@@ -1,16 +1,55 @@
-# React + Vite
+# Our Library
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A React app for browsing a shared book catalogue, tracking personal reading,
+managing lists, and checking books out. The database is Supabase.
 
-Currently, two official plugins are available:
+## Start with a fresh database
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Create a **new Supabase project** for this baseline. Do not restore a backup,
+copy rows, or reuse the original project's project URL or credentials. The
+original project is left untouched. The schema creates an empty catalogue; no
+book or user data is seeded.
 
-## React Compiler
+1. In the new project's SQL Editor, run
+   [`.github/workflows/supabase/schema.sql`](.github/workflows/supabase/schema.sql).
+2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_PUBLISHABLE_KEY` from the new project's API settings.
+   Never put a `service_role` or secret key in this frontend app.
+3. Create user accounts in the new project's Authentication dashboard. The
+   database trigger creates each user's profile with the `member` role.
+4. To designate an administrator, promote that account's profile in the SQL
+   Editor after the user has registered:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+   ```sql
+   update public.profiles
+   set role = 'admin'
+   where id = (
+     select id from auth.users where email = 'admin@example.com'
+   );
+   ```
 
-## Expanding the Oxlint configuration
+5. Install dependencies and run the app:
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+   ```sh
+   npm install
+   npm run dev
+   ```
+
+`.env.local` is ignored by Git. If the environment variables are missing, the
+app displays setup instructions instead of connecting to a preconfigured
+database.
+
+## Shelf photos
+
+Enhanced copies of the four supplied photos are in
+[`data/reference-images/enhanced/`](data/reference-images/enhanced/). Originals
+were left unchanged. [`data/book-titles.csv`](data/book-titles.csv) contains
+readable title candidates with their source image and a confidence marker; it
+is a review/import aid and has not been loaded into the database.
+
+## Build and lint
+
+```sh
+npm run build
+npm run lint
+```
