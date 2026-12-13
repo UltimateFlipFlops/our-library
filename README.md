@@ -39,6 +39,12 @@ book or user data is seeded.
 app displays setup instructions instead of connecting to a preconfigured
 database.
 
+For GitHub Pages deployments, add repository Actions variables named
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in the repository's
+Settings → Secrets and variables → Actions → Variables. The publishable key is
+intended for frontend use; database access must be protected by Supabase Row
+Level Security policies.
+
 ## Shelf photos
 
 Enhanced copies of the four supplied photos are in
