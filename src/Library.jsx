@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
-import { todayStr, fmtDate, borrowerLabel } from './helpers'
 import './Library.css'
 
 const COLUMNS =
@@ -33,7 +32,7 @@ const fetchMyBooks = (userId) =>
   fetchPaged(() =>
     supabase
       .from('user_books')
-      .select('book_id,status,my_rating')
+      .select('book_id,status,my_rating,read_at,current_value,notes')
       .eq('user_id', userId)
       .order('book_id')
   )
@@ -56,23 +55,6 @@ const fetchListItems = () =>
       .order('list_id')
       .order('book_id')
   )
-
-const CHECKOUT_COLUMNS = 'id,book_id,borrower_id,borrower_name,checked_out_at,due_date'
-
-const fetchActiveCheckouts = () =>
-  fetchPaged(() =>
-    supabase
-      .from('checkouts')
-      .select(CHECKOUT_COLUMNS)
-      .is('returned_at', null)
-      .order('id')
-  )
-
-async function fetchProfiles() {
-  const { data, error } = await supabase.from('profiles').select('id,display_name')
-  if (error) throw error
-  return data
-}
 
 const sortTitle = (t) => (t || '').toLowerCase().replace(/^(the|a|an)\s+/, '')
 const lastName = (a) => (a || '').trim().split(/\s+/).pop().toLowerCase()
@@ -122,6 +104,7 @@ function Rating({ book }) {
 function MyShelf({ mine, onChange }) {
   const status = mine?.status || 'unread'
   const rating = mine?.my_rating || 0
+
   return (
     <div className="my-shelf">
       <div className="shelf-label">My reading status</div>
@@ -151,6 +134,40 @@ function MyShelf({ mine, onChange }) {
           </button>
         ))}
       </div>
+      <label className="shelf-field">
+        Read on
+        <input
+          type="date"
+          value={mine?.read_at || ''}
+          onChange={(e) => onChange({ read_at: e.target.value || null })}
+        />
+      </label>
+      <label className="shelf-field">
+        Current value
+        <input
+          type="number"
+          min="0"
+          step="0.01"
+          value={mine?.current_value ?? ''}
+          onChange={(e) =>
+            onChange({
+              current_value: e.target.value === '' ? null : Number(e.target.value),
+            })
+          }
+        />
+      </label>
+      <label className="shelf-field">
+        My notes
+        <textarea
+          key={mine?.notes || ''}
+          rows={3}
+          defaultValue={mine?.notes || ''}
+          onBlur={(e) => {
+            if (e.currentTarget.value !== (mine?.notes || ''))
+              onChange({ notes: e.currentTarget.value })
+          }}
+        />
+      </label>
     </div>
   )
 }
@@ -195,83 +212,6 @@ function MyLists({ book, lists, listItems, onToggle, onCreate }) {
           Create and add
         </button>
       </form>
-    </div>
-  )
-}
-
-function Availability({ book, checkout, userId, isAdmin, profiles, onCheckOut, onReturn }) {
-  const [due, setDue] = useState('')
-  const [who, setWho] = useState(userId)
-  const [guest, setGuest] = useState('')
-
-  if (checkout) {
-    const overdue = checkout.due_date && checkout.due_date < todayStr()
-    return (
-      <div className="my-shelf">
-        <div className="shelf-label">Availability</div>
-        <p style={{ margin: '0 0 8px' }}>
-          Checked out to <strong>{borrowerLabel(checkout, profiles, userId)}</strong> on{' '}
-          {fmtDate(checkout.checked_out_at)}
-          {checkout.due_date && (
-            <span style={{ color: overdue ? 'tomato' : 'inherit' }}>
-              {' '}
-              · due {fmtDate(checkout.due_date)}
-              {overdue ? ' (overdue)' : ''}
-            </span>
-          )}
-        </p>
-        {(checkout.borrower_id === userId || isAdmin) && (
-          <button onClick={() => onReturn(checkout)}>Return book</button>
-        )}
-      </div>
-    )
-  }
-
-  const members = [...profiles.entries()]
-    .filter(([id]) => id !== userId)
-    .sort((a, b) => a[1].localeCompare(b[1]))
-  const canSubmit = who !== 'guest' || guest.trim()
-
-  return (
-    <div className="my-shelf">
-      <div className="shelf-label">Availability</div>
-      <p style={{ margin: '0 0 8px' }}>✓ Available</p>
-      <div className="checkout-form">
-        {isAdmin && (
-          <select value={who} onChange={(e) => setWho(e.target.value)}>
-            <option value={userId}>Check out to me</option>
-            {members.map(([id, name]) => (
-              <option key={id} value={id}>
-                Check out to {name}
-              </option>
-            ))}
-            <option value="guest">Check out to someone without an account…</option>
-          </select>
-        )}
-        {isAdmin && who === 'guest' && (
-          <input
-            placeholder="Their name"
-            value={guest}
-            onChange={(e) => setGuest(e.target.value)}
-          />
-        )}
-        <label className="muted" style={{ fontSize: 13 }}>
-          Due back (optional){' '}
-          <input type="date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </label>
-        <button
-          disabled={!canSubmit}
-          onClick={() =>
-            onCheckOut(book.id, {
-              dueDate: due,
-              borrowerId: who === 'guest' ? null : isAdmin ? who : userId,
-              borrowerName: who === 'guest' ? guest.trim() : null,
-            })
-          }
-        >
-          Check out
-        </button>
-      </div>
     </div>
   )
 }
@@ -336,12 +276,6 @@ function BookDetails({
   listItems,
   onToggleList,
   onCreateList,
-  checkout,
-  profiles,
-  userId,
-  isAdmin,
-  onCheckOut,
-  onReturn,
   onPickCategory,
   onClose,
 }) {
@@ -378,15 +312,6 @@ function BookDetails({
           <p>
             <Rating book={book} />
           </p>
-          <Availability
-            book={book}
-            checkout={checkout}
-            userId={userId}
-            isAdmin={isAdmin}
-            profiles={profiles}
-            onCheckOut={onCheckOut}
-            onReturn={onReturn}
-          />
           <MyShelf mine={mine} onChange={(changes) => onSave(book.id, changes)} />
           <MyLists
             book={book}
@@ -425,13 +350,11 @@ function BookDetails({
   )
 }
 
-export default function Library({ userId, isAdmin, openBookId }) {
+export default function Library({ userId, openBookId }) {
   const [books, setBooks] = useState([])
   const [myBooks, setMyBooks] = useState(new Map())
   const [lists, setLists] = useState([])
   const [listItems, setListItems] = useState(new Map())
-  const [checkouts, setCheckouts] = useState(new Map())
-  const [profiles, setProfiles] = useState(new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -440,7 +363,6 @@ export default function Library({ userId, isAdmin, openBookId }) {
   const [statusFilter, setStatusFilter] = useState('all')
   const [ratingMin, setRatingMin] = useState('')
   const [listFilter, setListFilter] = useState('')
-  const [availFilter, setAvailFilter] = useState('all')
   const [sort, setSort] = useState('title')
   const [selected, setSelected] = useState(null)
   const [showManage, setShowManage] = useState(false)
@@ -451,10 +373,8 @@ export default function Library({ userId, isAdmin, openBookId }) {
       fetchMyBooks(userId),
       fetchLists(userId),
       fetchListItems(),
-      fetchActiveCheckouts(),
-      fetchProfiles(),
     ])
-      .then(([b, mine, ls, items, outs, profs]) => {
+      .then(([b, mine, ls, items]) => {
         setBooks(b)
         if (openBookId) setSelected(b.find((x) => x.id === openBookId) || null)
         setMyBooks(new Map(mine.map((r) => [r.book_id, r])))
@@ -462,12 +382,10 @@ export default function Library({ userId, isAdmin, openBookId }) {
         const map = new Map(ls.map((l) => [l.id, new Set()]))
         for (const it of items) map.get(it.list_id)?.add(it.book_id)
         setListItems(map)
-        setCheckouts(new Map(outs.map((c) => [c.book_id, c])))
-        setProfiles(new Map(profs.map((p) => [p.id, p.display_name])))
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false))
-  }, [userId])
+  }, [userId, openBookId])
 
   async function saveMine(bookId, changes) {
     const prev = myBooks.get(bookId)
@@ -475,6 +393,9 @@ export default function Library({ userId, isAdmin, openBookId }) {
       book_id: bookId,
       status: prev?.status || 'unread',
       my_rating: prev?.my_rating ?? null,
+      read_at: prev?.read_at ?? null,
+      current_value: prev?.current_value ?? null,
+      notes: prev?.notes ?? '',
       ...changes,
     }
     // Giving a rating to a book you haven't marked yet means you've read it
@@ -488,6 +409,9 @@ export default function Library({ userId, isAdmin, openBookId }) {
         book_id: bookId,
         status: next.status,
         my_rating: next.my_rating,
+        read_at: next.read_at,
+        current_value: next.current_value,
+        notes: next.notes,
         updated_at: new Date().toISOString(),
       },
       { onConflict: 'user_id,book_id' }
@@ -572,47 +496,6 @@ export default function Library({ userId, isAdmin, openBookId }) {
     if (listFilter === id) setListFilter('')
   }
 
-  async function checkOut(bookId, { dueDate, borrowerId, borrowerName }) {
-    setNotice('')
-    const { data, error } = await supabase
-      .from('checkouts')
-      .insert({
-        book_id: bookId,
-        borrower_id: borrowerId || null,
-        borrower_name: borrowerName || null,
-        due_date: dueDate || null,
-      })
-      .select(CHECKOUT_COLUMNS)
-      .single()
-    if (error) {
-      setNotice(
-        error.code === '23505'
-          ? 'Someone just checked that book out. Refresh to see who has it.'
-          : `Couldn't check that book out: ${error.message}`
-      )
-      return
-    }
-    setCheckouts((m) => new Map(m).set(bookId, data))
-  }
-
-  async function returnBook(checkout) {
-    setNotice('')
-    const { data, error } = await supabase
-      .from('checkouts')
-      .update({ returned_at: new Date().toISOString() })
-      .eq('id', checkout.id)
-      .select('id')
-    if (error || !data?.length) {
-      setNotice(`Couldn't return that book${error ? ': ' + error.message : ''}`)
-      return
-    }
-    setCheckouts((m) => {
-      const copy = new Map(m)
-      copy.delete(checkout.book_id)
-      return copy
-    })
-  }
-
   const categoryCounts = useMemo(() => {
     const counts = new Map()
     for (const b of books)
@@ -641,12 +524,6 @@ export default function Library({ userId, isAdmin, openBookId }) {
         if (s !== statusFilter) return false
       }
       if (listFilter && !inList?.has(b.id)) return false
-      if (availFilter !== 'all') {
-        const c = checkouts.get(b.id)
-        if (availFilter === 'available' && c) return false
-        if (availFilter === 'out' && !c) return false
-        if (availFilter === 'mine' && c?.borrower_id !== userId) return false
-      }
       return true
     })
     const sorters = {
@@ -662,14 +539,11 @@ export default function Library({ userId, isAdmin, openBookId }) {
     books,
     myBooks,
     listItems,
-    checkouts,
-    userId,
     query,
     category,
     statusFilter,
     ratingMin,
     listFilter,
-    availFilter,
     sort,
   ])
 
@@ -678,8 +552,7 @@ export default function Library({ userId, isAdmin, openBookId }) {
     category ||
     statusFilter !== 'all' ||
     ratingMin ||
-    listFilter ||
-    availFilter !== 'all'
+    listFilter
 
   function clearFilters() {
     setQuery('')
@@ -687,7 +560,6 @@ export default function Library({ userId, isAdmin, openBookId }) {
     setStatusFilter('all')
     setRatingMin('')
     setListFilter('')
-    setAvailFilter('all')
   }
 
   if (loading) return <p>Loading your library...</p>
@@ -720,12 +592,6 @@ export default function Library({ userId, isAdmin, openBookId }) {
               {label}
             </option>
           ))}
-        </select>
-        <select value={availFilter} onChange={(e) => setAvailFilter(e.target.value)}>
-          <option value="all">Any availability</option>
-          <option value="available">Available</option>
-          <option value="out">Checked out</option>
-          <option value="mine">Checked out to me</option>
         </select>
         <select value={listFilter} onChange={(e) => setListFilter(e.target.value)}>
           <option value="">Any list</option>
@@ -761,30 +627,32 @@ export default function Library({ userId, isAdmin, openBookId }) {
         Showing {shown.length} of {books.length} books
       </p>
       {notice && <p style={{ color: 'tomato', textAlign: 'center' }}>{notice}</p>}
-      <div className="book-grid">
-        {shown.map((b) => {
-          const status = myBooks.get(b.id)?.status
-          const out = checkouts.get(b.id)
-          return (
-            <button key={b.id} className="book-card" onClick={() => setSelected(b)}>
-              <div className="cover-wrap">
-                <Cover book={b} />
-                {status === 'read' && <span className="badge badge-read">✓ Read</span>}
-                {status === 'reading' && (
-                  <span className="badge badge-reading">Reading</span>
-                )}
-                {out && (
-                  <span className="badge badge-out">
-                    {out.borrower_id === userId ? 'With me' : 'Checked out'}
-                  </span>
-                )}
-              </div>
-              <div className="book-title">{b.title}</div>
-              <div className="book-author muted">{b.author}</div>
-            </button>
-          )
-        })}
-      </div>
+      {shown.length === 0 ? (
+        <p className="muted" style={{ textAlign: 'center' }}>
+          {books.length === 0
+            ? 'The catalogue is empty. An administrator can add books from the Import tab.'
+            : 'No books match these filters.'}
+        </p>
+      ) : (
+        <div className="book-grid">
+          {shown.map((b) => {
+            const status = myBooks.get(b.id)?.status
+            return (
+              <button key={b.id} className="book-card" onClick={() => setSelected(b)}>
+                <div className="cover-wrap">
+                  <Cover book={b} />
+                  {status === 'read' && <span className="badge badge-read">✓ Read</span>}
+                  {status === 'reading' && (
+                    <span className="badge badge-reading">Reading</span>
+                  )}
+                </div>
+                <div className="book-title">{b.title}</div>
+                <div className="book-author muted">{b.author}</div>
+              </button>
+            )
+          })}
+        </div>
+      )}
       {selected && (
         <BookDetails
           book={selected}
@@ -794,12 +662,6 @@ export default function Library({ userId, isAdmin, openBookId }) {
           listItems={listItems}
           onToggleList={toggleInList}
           onCreateList={createList}
-          checkout={checkouts.get(selected.id)}
-          profiles={profiles}
-          userId={userId}
-          isAdmin={isAdmin}
-          onCheckOut={checkOut}
-          onReturn={returnBook}
           onPickCategory={(c) => {
             setCategory(c)
             setSelected(null)

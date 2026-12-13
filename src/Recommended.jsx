@@ -36,11 +36,6 @@ const fetchMine = (userId) =>
       .order('book_id')
   )
 
-const fetchOut = () =>
-  fetchPaged(() =>
-    supabase.from('checkouts').select('id,book_id').is('returned_at', null).order('id')
-  )
-
 function buildRecommendations(books, mine) {
   const N = books.length || 1
   const df = new Map()
@@ -127,16 +122,14 @@ function buildRecommendations(books, mine) {
 export default function Recommended({ userId, onOpen }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
-  const [onlyAvailable, setOnlyAvailable] = useState(false)
   const [limit, setLimit] = useState(PAGE)
 
   useEffect(() => {
-    Promise.all([fetchBooks(), fetchMine(userId), fetchOut()])
-      .then(([books, mine, out]) =>
+    Promise.all([fetchBooks(), fetchMine(userId)])
+      .then(([books, mine]) =>
         setData({
           books,
           mine: new Map(mine.map((r) => [r.book_id, r])),
-          out: new Set(out.map((c) => c.book_id)),
         })
       )
       .catch((e) => setError(e.message))
@@ -150,7 +143,7 @@ export default function Recommended({ userId, onOpen }) {
   if (error) return <p style={{ color: 'tomato' }}>{error}</p>
   if (!data) return <p>Finding books you might like...</p>
 
-  const items = result.items.filter(({ book }) => !onlyAvailable || !data.out.has(book.id))
+  const items = result.items
   const visible = items.slice(0, limit)
 
   return (
@@ -163,19 +156,6 @@ export default function Recommended({ userId, onOpen }) {
           ? 'Based on the books you’ve rated and marked as read. The more you rate, the better these get.'
           : 'Rate some books you’ve read (4 or 5 stars for favorites, 1 or 2 for ones you didn’t enjoy) and this tab will tailor itself to you.'}
       </p>
-      <div className="library-toolbar">
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <input
-            type="checkbox"
-            checked={onlyAvailable}
-            onChange={(e) => {
-              setOnlyAvailable(e.target.checked)
-              setLimit(PAGE)
-            }}
-          />
-          Only show available books
-        </label>
-      </div>
       {items.length === 0 ? (
         <p className="muted" style={{ textAlign: 'center' }}>
           Nothing to suggest yet. Rate a few more books, or add more books to the library.
@@ -186,7 +166,6 @@ export default function Recommended({ userId, onOpen }) {
             <button key={book.id} className="book-card" onClick={() => onOpen(book.id)}>
               <div className="cover-wrap">
                 <Cover book={book} />
-                {data.out.has(book.id) && <span className="badge badge-out">Checked out</span>}
               </div>
               <div className="book-title">{book.title}</div>
               <div className="book-author muted">{book.author}</div>

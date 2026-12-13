@@ -1,26 +1,38 @@
 # KK's Library
 
 A React app for browsing a shared book catalogue, tracking personal reading,
-managing lists, and checking books out. The database is Supabase.
+and managing lists. The database is Supabase.
 
 ## Start with a fresh database
 
-Create a **new Supabase project** for this baseline. Do not restore a backup,
-copy rows, or reuse the original project's project URL or credentials. The
-original project is left untouched. The schema creates an empty catalogue; no
-book or user data is seeded.
+Use the fresh Supabase project connected to this app, and name the project
+`kk_library` in Supabase. Supabase's hosted PostgreSQL database itself remains
+named `postgres`; keep the app tables in the `public` schema because the app
+queries that schema. Do not restore a backup, copy rows, or reuse the original
+project's URL or credentials; that project remains untouched. The schema
+creates the schema; the separate, rerunnable inventory seed script supplies the
+initial photo-derived title records.
 
-1. In the new project's SQL Editor, run
+1. In the connected project's SQL Editor, run
    [`.github/workflows/supabase/schema.sql`](.github/workflows/supabase/schema.sql).
-2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
-   `VITE_SUPABASE_PUBLISHABLE_KEY` from the new project's API settings.
+   It defines `profiles`, `books`, `user_books`, `lists`, and `list_items`,
+   plus the profile trigger, admin helper, and row-level security policies
+   used by the app. Apply it once to a fresh database.
+   `user_books` keeps per-user reading status, rating, read date, current value,
+   and notes.
+2. Run [`.github/workflows/supabase/seed-book-titles.sql`](.github/workflows/supabase/seed-book-titles.sql)
+   to add the initial inventory. It skips existing title/author matches and
+   can also be run against the current database without duplicating migrated
+   rows.
+3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
+   `VITE_SUPABASE_PUBLISHABLE_KEY` from the connected project's API settings.
    Never put a `service_role` or secret key in this frontend app.
-3. Users can choose **Create a new account** on the app's sign-in screen and
+4. Users can choose **Create a new account** on the app's sign-in screen and
    register with an email and password (at least 6 characters). The database
    trigger creates each user's profile with the `member` role. If email
    confirmation is enabled, add `https://bbleechh.github.io/kk-library/` to
    Supabase Authentication's allowed redirect URLs.
-4. To designate an administrator, promote that account's profile in the SQL
+5. To designate an administrator, promote that account's profile in the SQL
    Editor after the user has registered:
 
    ```sql
@@ -31,7 +43,7 @@ book or user data is seeded.
    );
    ```
 
-5. Install dependencies and run the app:
+6. Install dependencies and run the app:
 
    ```sh
    npm install
@@ -53,8 +65,12 @@ Level Security policies.
 Enhanced copies of the four supplied photos are in
 [`data/reference-images/enhanced/`](data/reference-images/enhanced/). Originals
 were left unchanged. [`data/book-titles.csv`](data/book-titles.csv) contains
-readable title candidates with their source image and a confidence marker; it
-is a review/import aid and has not been loaded into the database.
+48 readable title candidates with their source image and confidence marker.
+After promoting an account to admin, open **Import**, choose **Load extracted
+shelf titles**, then **Start import**. The importer looks up covers, summaries,
+and categories and enriches title-only records already migrated from the
+legacy table rather than creating duplicate entries. Review any weak matches
+in the import log.
 
 ## Build and lint
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { supabase } from './supabaseClient'
+import bookshelfTitles from '../data/book-titles.csv?raw'
 
 const DELAY = 500 // pause between Open Library requests, to be polite
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -135,6 +136,42 @@ async function importRow(title, author) {
     rating_avg: doc.ratings_average ? Number(doc.ratings_average.toFixed(2)) : null,
     rating_count: doc.ratings_count || null,
   }
+
+  const { data: candidates, error: candidateError } = await supabase
+    .from('books')
+    .select('id,author,cover_url,summary,categories,published_year,rating_avg,rating_count')
+    .in('title', [...new Set([title, doc.title])])
+    .is('ol_work_key', null)
+    .limit(10)
+  if (candidateError) throw candidateError
+
+  const expectedAuthors = [author, row.author].filter(Boolean).map(norm)
+  const existing =
+    candidates.find((book) => book.author && expectedAuthors.includes(norm(book.author))) ||
+    (candidates.length === 1 &&
+    (!candidates[0].author || expectedAuthors.length === 0)
+      ? candidates[0]
+      : null)
+
+  if (existing) {
+    const { error } = await supabase
+      .from('books')
+      .update({
+        ...row,
+        cover_url: row.cover_url || existing.cover_url,
+        summary: row.summary || existing.summary,
+        categories: row.categories.length ? row.categories : existing.categories,
+        published_year: row.published_year || existing.published_year,
+        rating_avg: row.rating_avg ?? existing.rating_avg,
+        rating_count: row.rating_count ?? existing.rating_count,
+      })
+      .eq('id', existing.id)
+    if (error) throw error
+    return weak
+      ? { status: 'weak', note: `updated "${doc.title}", please double-check the match` }
+      : { status: 'updated', note: `enriched existing record "${doc.title}"` }
+  }
+
   const { data, error } = await supabase
     .from('books')
     .upsert(row, { onConflict: 'ol_work_key', ignoreDuplicates: true })
@@ -149,6 +186,7 @@ async function importRow(title, author) {
 const COLORS = {
   ok: '#4caf50',
   weak: '#ffb300',
+  updated: '#64b5f6',
   notfound: '#ffb300',
   duplicate: '#9e9e9e',
   error: '#ef5350',
@@ -204,6 +242,19 @@ export default function Import() {
         Library.
       </p>
       <input type="file" accept=".csv,.txt" onChange={onFile} disabled={running} />
+      <button
+        type="button"
+        disabled={running}
+        onClick={() => {
+          if (
+            !text.trim() ||
+            window.confirm('Replace the current import text with the extracted shelf titles?')
+          )
+            setText(bookshelfTitles)
+        }}
+      >
+        Load extracted shelf titles
+      </button>
       <textarea
         rows={10}
         style={{ width: '100%', marginTop: 8 }}
