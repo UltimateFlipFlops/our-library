@@ -15,6 +15,83 @@ html body #root {
 }
 .library-toolbar input { flex: 1 1 240px; max-width: 420px; padding: 8px 10px; }
 .library-toolbar select { padding: 8px 10px; }
+.section-tabs,
+.section-heading,
+.form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 1rem 0;
+}
+.section-tabs button.active { background: #7c5cff; }
+.section-heading { justify-content: space-between; }
+.add-book-form {
+  display: grid;
+  gap: 8px;
+  max-width: 620px;
+  margin: 1rem auto;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.add-book-form h3 { margin: 0; }
+.estimate-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.estimate-fields label { display: grid; gap: 5px; }
+.estimate-fields input,
+.add-book-form input,
+.add-book-form textarea,
+.chapter-notes select,
+.chapter-notes textarea { min-width: 0; padding: 7px 8px; }
+.form-actions { margin: 4px 0 0; }
+.form-error { color: #ff8a80; }
+.form-message { color: #9de3a1; text-align: center; }
+.checkbox-field { display: flex; align-items: center; gap: 8px; }
+.values-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.value-card,
+.release-card {
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.value-card h3,
+.release-card h3 { margin: 0 0 6px; font-size: 15px; }
+.value-card p,
+.release-card p { margin: 5px 0; }
+.value-book-list,
+.release-list { display: grid; gap: 6px; margin-top: 1rem; }
+.value-book-list button,
+.release-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.value-book-list button {
+  width: 100%;
+  padding: 9px 10px;
+  color: inherit;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.release-card { align-items: flex-start; }
+.release-card > div { min-width: 0; }
+.chapter-notes { margin-top: 10px; }
+.research-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
+.research-links a { color: #b7a5ff; }
 
 .book-grid {
   display: grid;
@@ -105,6 +182,9 @@ html body #root {
 @media (max-width: 600px) {
   .modal { flex-direction: column; }
   .modal-cover { width: 140px; }
+  .section-tabs { flex-wrap: wrap; }
+  .estimate-fields { grid-template-columns: 1fr; }
+  .value-book-list button { align-items: flex-start; flex-direction: column; }
 }
 .clear-filters { padding: 8px 12px; cursor: pointer; }
 

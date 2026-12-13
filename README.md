@@ -22,7 +22,9 @@ initial photo-derived title records.
    and notes.
 2. Run [`.github/workflows/supabase/kats-library-schema.sql`](.github/workflows/supabase/kats-library-schema.sql)
    to create or upgrade the account-isolated `kats_library` and `kass_library`
-   tables. The migration adds the Goodreads fields and applies per-account RLS.
+   tables. The migration adds Goodreads and book-feature fields, the private
+   upcoming-releases table, and their RLS policies. Rerun after pulling schema
+   updates; it is safe to rerun.
 3. Run [`.github/workflows/supabase/seed-book-titles.sql`](.github/workflows/supabase/seed-book-titles.sql)
    to add the initial inventory. It skips existing title/author matches and
    can also be run against the current database without duplicating migrated
@@ -83,12 +85,28 @@ and format. Read status is initialized from the `Shelves` values.
 
 The matching covers are in [`public/covers/kats/`](public/covers/kats/). Each
 cover's basename is exactly its crosswalk `New File Name`; row-number folders
-preserve all editions where that name repeats. The seed SQL stores absolute
-GitHub Pages image URLs, so deploy the repository assets before expecting
-covers to load in the app. **My library** reads only the table selected by the
+preserve all editions where that name repeats. The cover images are upscaled
+4× with gentle contrast and sharpening to improve display clarity; the original
+versions remain available in Git history. The seed SQL stores absolute GitHub
+Pages image URLs, so deploy the repository assets before expecting covers to
+load in the app. **My library** reads only the table selected by the
 signed-in user's `profiles.library_key` (`kats_library` for Kat or
 `kass_library` for KK), with row-level security still restricting rows to that
 user. **Shared catalogue** remains visible to both accounts.
+
+## Personal book features
+
+Each user can add books to their assigned personal library, record a chapter
+count and source, and keep notes by chapter. Chapter notes are stored as a JSON
+object keyed by chapter number on the book row. Book-value estimates are
+editable ranges with a source URL and checked date; the **Book values** tab
+filters by format, shelf, and reading status and sums the complete saved ranges
+by format, shelf, or status. Estimates are edition- and condition-dependent,
+so no unsupported market values or chapter counts are prefilled.
+
+The **Upcoming releases** tab stores a user's expected books, including order
+date, retailer, release date, special-edition flag, ISBN, and notes. These
+records live in a separate table with per-user row-level security.
 
 ## Build and lint
 

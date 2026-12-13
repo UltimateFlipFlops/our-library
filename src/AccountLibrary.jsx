@@ -13,6 +13,10 @@ const COLUMNS = [
   'book_title',
   'book_author',
   'book_summary',
+  'chapter_count',
+  'chapter_count_source',
+  'chapter_count_checked_at',
+  'chapter_notes',
   'isbn',
   'isbn13',
   'asin',
@@ -29,6 +33,10 @@ const COLUMNS = [
   'status',
   'my_rating',
   'book_current_value',
+  'estimated_value_min',
+  'estimated_value_max',
+  'estimated_value_source',
+  'estimated_value_checked_at',
   'book_notes',
 ].join(',')
 
@@ -56,6 +64,16 @@ async function fetchAccountLibrary(libraryKey) {
 const normalize = (value) => (value || '').toLocaleLowerCase()
 
 function PersonalDetails({ book, onSave, onClose }) {
+  const [chapter, setChapter] = useState('')
+  const [estimate, setEstimate] = useState({
+    minimum: book.estimated_value_min ?? '',
+    maximum: book.estimated_value_max ?? '',
+    source: book.estimated_value_source || '',
+    checkedAt: book.estimated_value_checked_at || '',
+  })
+  const [estimateMessage, setEstimateMessage] = useState('')
+  const chapterNotes = book.chapter_notes || {}
+
   useEffect(() => {
     const onKey = (event) => event.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
@@ -77,12 +95,33 @@ function PersonalDetails({ book, onSave, onClose }) {
           <p className="muted">{book.book_author || 'Unknown author'}</p>
           <p>{book.book_summary || <span className="muted">No summary available</span>}</p>
           <p className="muted">
+            {book.chapter_count && <>{book.chapter_count} chapters · </>}
             {book.isbn13 && <>ISBN-13: {book.isbn13} · </>}
             {book.isbn && <>ISBN: {book.isbn} · </>}
             {book.asin && <>ASIN: {book.asin} · </>}
             {book.pages && <>{book.pages} pages · </>}
             {book.format}
           </p>
+          <div className="research-links">
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(
+                `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} chapter count`
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Search chapter count
+            </a>
+            <a
+              href={`https://www.google.com/search?q=${encodeURIComponent(
+                `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} used book price`
+              )}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Search market value
+            </a>
+          </div>
           {book.date_pub && <p className="muted">Published {book.date_pub}</p>}
           {book.date_started && <p className="muted">Started {book.date_started}</p>}
           {book.goodreads_date_added && (
@@ -90,6 +129,82 @@ function PersonalDetails({ book, onSave, onClose }) {
           )}
           {book.avg_rating && (
             <p className="muted">Goodreads average: ★ {Number(book.avg_rating).toFixed(2)}</p>
+          )}
+          <label className="shelf-field">
+            Chapter count
+            <input
+              type="number"
+              min="0"
+              step="1"
+              value={book.chapter_count ?? ''}
+              placeholder="Not researched"
+              onBlur={(event) => {
+                const value = event.target.value
+                const chapterCount = value === '' ? null : Number(value)
+                if (chapterCount !== book.chapter_count)
+                  onSave(book, { chapter_count: chapterCount })
+              }}
+            />
+          </label>
+          <label className="shelf-field">
+            Chapter-count source URL
+            <input
+              type="url"
+              value={book.chapter_count_source || ''}
+              placeholder="Source URL"
+              onBlur={(event) => {
+                const value = event.target.value.trim() || null
+                if (value !== (book.chapter_count_source || null))
+                  onSave(book, { chapter_count_source: value })
+              }}
+            />
+          </label>
+          <label className="shelf-field">
+            Chapter count checked on
+            <input
+              type="date"
+              value={book.chapter_count_checked_at || ''}
+              onChange={(event) =>
+                onSave(book, { chapter_count_checked_at: event.target.value || null })
+              }
+            />
+          </label>
+          {Number(book.chapter_count) > 0 && (
+            <div className="chapter-notes">
+              <label className="shelf-field">
+                Notes by chapter
+                <select
+                  value={chapter}
+                  onChange={(event) => setChapter(event.target.value)}
+                >
+                  <option value="">Select a chapter</option>
+                  {Array.from({ length: Number(book.chapter_count) }, (_, index) => (
+                    <option value={index + 1} key={index + 1}>
+                      Chapter {index + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {chapter && (
+                <label className="shelf-field">
+                  Notes for chapter {chapter}
+                  <textarea
+                    key={`${book.book_id}:${chapter}`}
+                    rows={4}
+                    defaultValue={chapterNotes[chapter] || ''}
+                    onBlur={(event) => {
+                      const note = event.currentTarget.value
+                      if (note !== (chapterNotes[chapter] || '')) {
+                        const nextNotes = { ...chapterNotes }
+                        if (note) nextNotes[chapter] = note
+                        else delete nextNotes[chapter]
+                        onSave(book, { chapter_notes: nextNotes })
+                      }
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           )}
           {book.shelves?.length > 0 && (
             <div className="chips">
@@ -159,6 +274,78 @@ function PersonalDetails({ book, onSave, onClose }) {
                 }
               />
             </label>
+            <div className="shelf-field">
+              <div>Estimated value range</div>
+              <div className="estimate-fields">
+                <label>
+                  Minimum
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={estimate.minimum}
+                    onChange={(event) =>
+                      setEstimate((current) => ({ ...current, minimum: event.target.value }))
+                    }
+                  />
+                </label>
+                <label>
+                  Maximum
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={estimate.maximum}
+                    onChange={(event) =>
+                      setEstimate((current) => ({ ...current, maximum: event.target.value }))
+                    }
+                  />
+                </label>
+              </div>
+              <input
+                type="url"
+                placeholder="Estimate source URL"
+                value={estimate.source}
+                onChange={(event) =>
+                  setEstimate((current) => ({ ...current, source: event.target.value }))
+                }
+              />
+              <label>
+                Checked on
+                <input
+                  type="date"
+                  value={estimate.checkedAt}
+                  onChange={(event) =>
+                    setEstimate((current) => ({ ...current, checkedAt: event.target.value }))
+                  }
+                />
+              </label>
+              <button
+                type="button"
+                onClick={async () => {
+                  const minimum = estimate.minimum === '' ? null : Number(estimate.minimum)
+                  const maximum = estimate.maximum === '' ? null : Number(estimate.maximum)
+                  if (
+                    (minimum !== null && minimum < 0) ||
+                    (maximum !== null && maximum < 0) ||
+                    (minimum !== null && maximum !== null && maximum < minimum)
+                  ) {
+                    setEstimateMessage('Enter a non-negative range where the maximum is at least the minimum.')
+                    return
+                  }
+                  setEstimateMessage('')
+                  await onSave(book, {
+                    estimated_value_min: minimum,
+                    estimated_value_max: maximum,
+                    estimated_value_source: estimate.source.trim() || null,
+                    estimated_value_checked_at: estimate.checkedAt || null,
+                  })
+                }}
+              >
+                Save estimate
+              </button>
+              {estimateMessage && <span role="alert">{estimateMessage}</span>}
+            </div>
             <label className="shelf-field">
               My notes
               <textarea
@@ -178,10 +365,357 @@ function PersonalDetails({ book, onSave, onClose }) {
   )
 }
 
-export default function AccountLibrary({ libraryKey }) {
+function AddBookForm({ userId, table, onAdded, onCancel }) {
+  const [values, setValues] = useState({
+    book_title: '',
+    book_author: '',
+    isbn: '',
+    isbn13: '',
+    asin: '',
+    pages: '',
+    format: '',
+    chapter_count: '',
+    cover_url: '',
+  })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function submit(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const payload = {
+      user_id: userId,
+      book_title: values.book_title.trim(),
+      book_author: values.book_author.trim() || null,
+      isbn: values.isbn.trim() || null,
+      isbn13: values.isbn13.trim() || null,
+      asin: values.asin.trim() || null,
+      pages: values.pages === '' ? null : Number(values.pages),
+      format: values.format.trim() || null,
+      chapter_count: values.chapter_count === '' ? null : Number(values.chapter_count),
+      cover_url: values.cover_url.trim() || null,
+      status: 'unread',
+    }
+    const { data, error: insertError } = await supabase
+      .from(table)
+      .insert(payload)
+      .select(COLUMNS)
+      .single()
+    setBusy(false)
+    if (insertError) {
+      setError(`Couldn't add this book: ${insertError.message}`)
+      return
+    }
+    onAdded(data)
+  }
+
+  function field(name, label, options = {}) {
+    return (
+      <label className="shelf-field" key={name}>
+        {label}
+        <input
+          {...options}
+          value={values[name]}
+          onChange={(event) =>
+            setValues((current) => ({ ...current, [name]: event.target.value }))
+          }
+        />
+      </label>
+    )
+  }
+
+  return (
+    <form className="add-book-form" onSubmit={submit}>
+      <h3>Add a book</h3>
+      {field('book_title', 'Title', { required: true, maxLength: 300 })}
+      {field('book_author', 'Author', { maxLength: 200 })}
+      <div className="estimate-fields">
+        {field('isbn', 'ISBN', { maxLength: 20 })}
+        {field('isbn13', 'ISBN-13', { maxLength: 20 })}
+      </div>
+      <div className="estimate-fields">
+        {field('asin', 'ASIN', { maxLength: 20 })}
+        {field('pages', 'Pages', { type: 'number', min: 1, step: 1 })}
+      </div>
+      <div className="estimate-fields">
+        {field('format', 'Format', { maxLength: 80 })}
+        {field('chapter_count', 'Chapter count', { type: 'number', min: 0, step: 1 })}
+      </div>
+      {field('cover_url', 'Cover image URL', { type: 'url' })}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <div className="form-actions">
+        <button type="submit" disabled={busy}>
+          {busy ? 'Adding...' : 'Add book'}
+        </button>
+        <button type="button" onClick={onCancel} disabled={busy}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function BookValues({ books, onSelect }) {
+  const [format, setFormat] = useState('')
+  const [shelf, setShelf] = useState('')
+  const [status, setStatus] = useState('')
+  const [groupBy, setGroupBy] = useState('format')
+  const formats = [...new Set(books.map((book) => book.format).filter(Boolean))].sort()
+  const shelves = [...new Set(books.flatMap((book) => book.shelves || []))].sort()
+  const filtered = books.filter((book) =>
+    (!format || book.format === format) &&
+    (!shelf || (book.shelves || []).includes(shelf)) &&
+    (!status || book.status === status)
+  )
+  const groups = new Map()
+  for (const book of filtered) {
+    const labels = groupBy === 'shelf'
+      ? (book.shelves?.length ? book.shelves : ['No shelf'])
+      : [book[groupBy] || `No ${groupBy}`]
+    for (const label of labels) {
+      const group = groups.get(label) || { books: 0, valued: 0, minimum: 0, maximum: 0 }
+      group.books += 1
+      if (book.estimated_value_min !== null && book.estimated_value_min !== undefined &&
+          book.estimated_value_max !== null && book.estimated_value_max !== undefined) {
+        group.valued += 1
+        group.minimum += Number(book.estimated_value_min)
+        group.maximum += Number(book.estimated_value_max)
+      }
+      groups.set(label, group)
+    }
+  }
+  const formatMoney = (value) => `$${value.toFixed(2)}`
+
+  return (
+    <section>
+      <h2>Book values</h2>
+      <p className="muted">
+        Totals sum saved estimate ranges for matching books. Books without a complete range are unvalued; books with multiple shelves appear in each matching shelf group.
+      </p>
+      <div className="library-toolbar">
+        <select value={format} onChange={(event) => setFormat(event.target.value)}>
+          <option value="">All formats</option>
+          {formats.map((item) => <option value={item} key={item}>{item}</option>)}
+        </select>
+        <select value={shelf} onChange={(event) => setShelf(event.target.value)}>
+          <option value="">All shelves</option>
+          {shelves.map((item) => <option value={item} key={item}>{item}</option>)}
+        </select>
+        <select value={status} onChange={(event) => setStatus(event.target.value)}>
+          <option value="">Any reading status</option>
+          <option value="unread">Not read yet</option>
+          <option value="reading">Currently reading</option>
+          <option value="read">Read</option>
+        </select>
+        <select value={groupBy} onChange={(event) => setGroupBy(event.target.value)}>
+          <option value="format">Group by format</option>
+          <option value="shelf">Group by shelf</option>
+          <option value="status">Group by reading status</option>
+        </select>
+      </div>
+      <p className="muted">Matching books: {filtered.length}</p>
+      {groups.size === 0 ? (
+        <p className="muted">No books match these filters.</p>
+      ) : (
+        <div className="values-grid">
+          {[...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, group]) => (
+            <article className="value-card" key={label}>
+              <h3>{label}</h3>
+              <p>{group.books} books · {group.valued} with complete estimates</p>
+              <strong>
+                {group.valued
+                  ? `${formatMoney(group.minimum)}–${formatMoney(group.maximum)}`
+                  : 'No estimates yet'}
+              </strong>
+            </article>
+          ))}
+        </div>
+      )}
+      <div className="value-book-list">
+        {filtered.map((book) => (
+          <button type="button" key={book.book_id} onClick={() => onSelect(book)}>
+            <span>{book.book_title}</span>
+            <span>
+              {book.estimated_value_min != null && book.estimated_value_max != null
+                ? `${formatMoney(Number(book.estimated_value_min))}–${formatMoney(Number(book.estimated_value_max))}`
+                : 'No estimate'}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function UpcomingReleases({ userId }) {
+  const [releases, setReleases] = useState([])
+  const [values, setValues] = useState({
+    book_title: '',
+    book_author: '',
+    isbn: '',
+    date_ordered: '',
+    ordered_from: '',
+    release_date: '',
+    special_edition: false,
+    notes: '',
+  })
+  const [showForm, setShowForm] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    supabase
+      .from('account_book_releases')
+      .select('release_id, book_title, book_author, isbn, date_ordered, ordered_from, release_date, special_edition, notes')
+      .eq('user_id', userId)
+      .order('release_date', { ascending: true, nullsFirst: false })
+      .then(({ data, error: fetchError }) => {
+        if (cancelled) return
+        if (fetchError) setError(`Couldn't load upcoming releases: ${fetchError.message}`)
+        else setReleases(data || [])
+        setLoaded(true)
+      })
+    return () => { cancelled = true }
+  }, [userId])
+
+  async function addRelease(event) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const payload = {
+      ...values,
+      user_id: userId,
+      book_title: values.book_title.trim(),
+      book_author: values.book_author.trim() || null,
+      isbn: values.isbn.trim() || null,
+      date_ordered: values.date_ordered || null,
+      ordered_from: values.ordered_from.trim() || null,
+      release_date: values.release_date || null,
+      notes: values.notes.trim() || null,
+    }
+    const { data, error: insertError } = await supabase
+      .from('account_book_releases')
+      .insert(payload)
+      .select('release_id, book_title, book_author, isbn, date_ordered, ordered_from, release_date, special_edition, notes')
+      .single()
+    setBusy(false)
+    if (insertError) {
+      setError(`Couldn't add this release: ${insertError.message}`)
+      return
+    }
+    setReleases((current) =>
+      [...current, data].sort((a, b) => (a.release_date || '9999').localeCompare(b.release_date || '9999'))
+    )
+    setValues({
+      book_title: '', book_author: '', isbn: '', date_ordered: '',
+      ordered_from: '', release_date: '', special_edition: false, notes: '',
+    })
+    setShowForm(false)
+  }
+
+  async function removeRelease(releaseId) {
+    if (!window.confirm('Remove this upcoming release?')) return
+    const { error: deleteError } = await supabase
+      .from('account_book_releases')
+      .delete()
+      .eq('release_id', releaseId)
+    if (deleteError) {
+      setError(`Couldn't remove this release: ${deleteError.message}`)
+      return
+    }
+    setReleases((current) => current.filter((release) => release.release_id !== releaseId))
+  }
+
+  function field(name, label, options = {}) {
+    return (
+      <label className="shelf-field" key={name}>
+        {label}
+        <input
+          {...options}
+          value={values[name]}
+          onChange={(event) =>
+            setValues((current) => ({ ...current, [name]: event.target.value }))
+          }
+        />
+      </label>
+    )
+  }
+
+  return (
+    <section>
+      <div className="section-heading">
+        <h2>Upcoming releases</h2>
+        <button type="button" onClick={() => setShowForm((current) => !current)}>
+          {showForm ? 'Cancel' : 'Add release'}
+        </button>
+      </div>
+      {error && <p role="alert" className="form-error">{error}</p>}
+      {!loaded && <p className="muted">Loading upcoming releases...</p>}
+      {showForm && (
+        <form className="add-book-form" onSubmit={addRelease}>
+          {field('book_title', 'Title', { required: true, maxLength: 300 })}
+          {field('book_author', 'Author', { maxLength: 200 })}
+          {field('isbn', 'ISBN', { maxLength: 20 })}
+          <div className="estimate-fields">
+            {field('date_ordered', 'Date ordered', { type: 'date' })}
+            {field('release_date', 'Release date', { type: 'date' })}
+          </div>
+          {field('ordered_from', 'Ordered from', { maxLength: 200 })}
+          <label className="checkbox-field">
+            <input
+              type="checkbox"
+              checked={values.special_edition}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, special_edition: event.target.checked }))
+              }
+            />
+            Special edition
+          </label>
+          <label className="shelf-field">
+            Notes
+            <textarea
+              rows={3}
+              value={values.notes}
+              onChange={(event) =>
+                setValues((current) => ({ ...current, notes: event.target.value }))
+              }
+            />
+          </label>
+          <button type="submit" disabled={busy}>{busy ? 'Saving...' : 'Save release'}</button>
+        </form>
+      )}
+      {loaded && !error && releases.length === 0 ? (
+        <p className="muted">No upcoming releases added yet.</p>
+      ) : loaded && releases.length > 0 ? (
+        <div className="release-list">
+          {releases.map((release) => (
+            <article className="release-card" key={release.release_id}>
+              <div>
+                <h3>{release.book_title}</h3>
+                {release.book_author && <p className="muted">{release.book_author}</p>}
+                <p>
+                  {release.release_date ? `Release ${release.release_date}` : 'Release date unknown'}
+                  {release.date_ordered ? ` · Ordered ${release.date_ordered}` : ''}
+                  {release.ordered_from ? ` · From ${release.ordered_from}` : ''}
+                </p>
+                {release.special_edition && <span className="chip">Special edition</span>}
+                {release.isbn && <p className="muted">ISBN: {release.isbn}</p>}
+                {release.notes && <p>{release.notes}</p>}
+              </div>
+              <button type="button" onClick={() => removeRelease(release.release_id)}>Remove</button>
+            </article>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  )
+}
+
+export default function AccountLibrary({ libraryKey, userId }) {
   const [table, setTable] = useState('')
   const [books, setBooks] = useState([])
-  const [loadedLibrary, setLoadedLibrary] = useState('')
+  const [loadedAccount, setLoadedAccount] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
@@ -191,7 +725,10 @@ export default function AccountLibrary({ libraryKey }) {
   const [ratingMin, setRatingMin] = useState('')
   const [sort, setSort] = useState('title')
   const [selected, setSelected] = useState(null)
-  const loading = Boolean(libraryKey) && loadedLibrary !== libraryKey
+  const [section, setSection] = useState('books')
+  const [addingBook, setAddingBook] = useState(false)
+  const accountKey = `${userId}:${libraryKey}`
+  const loading = Boolean(libraryKey) && loadedAccount !== accountKey
 
   useEffect(() => {
     let cancelled = false
@@ -201,18 +738,19 @@ export default function AccountLibrary({ libraryKey }) {
         if (cancelled) return
         setTable(result.table)
         setBooks(result.rows)
+        setSelected(null)
         setError('')
-        setLoadedLibrary(libraryKey)
+        setLoadedAccount(accountKey)
       })
       .catch((cause) => {
         if (cancelled) return
         setError(cause.message)
-        setLoadedLibrary(libraryKey)
+        setLoadedAccount(accountKey)
       })
     return () => {
       cancelled = true
     }
-  }, [libraryKey])
+  }, [accountKey, libraryKey])
 
   const shelves = useMemo(
     () => [...new Set(books.flatMap((book) => book.shelves || []))].sort(),
@@ -297,6 +835,58 @@ export default function AccountLibrary({ libraryKey }) {
       <h2 style={{ textAlign: 'center' }}>
         {libraryKey === 'kats' ? "Kat's Library" : "KK's Library"}
       </h2>
+      <div className="section-tabs">
+        <button
+          type="button"
+          className={section === 'books' ? 'active' : ''}
+          onClick={() => setSection('books')}
+        >
+          My books
+        </button>
+        <button
+          type="button"
+          className={section === 'values' ? 'active' : ''}
+          onClick={() => setSection('values')}
+        >
+          Book values
+        </button>
+        <button
+          type="button"
+          className={section === 'releases' ? 'active' : ''}
+          onClick={() => setSection('releases')}
+        >
+          Upcoming releases
+        </button>
+      </div>
+      {notice && (
+        <p
+          role={notice.startsWith("Couldn't") ? 'alert' : 'status'}
+          className="form-message"
+          style={{ color: notice.startsWith("Couldn't") ? '#ff8a80' : '#9de3a1' }}
+        >
+          {notice}
+        </p>
+      )}
+      {section === 'books' && (
+        <>
+      <div className="section-heading">
+        <h3>Library entries</h3>
+        <button type="button" onClick={() => setAddingBook((current) => !current)}>
+          {addingBook ? 'Cancel' : 'Add book'}
+        </button>
+      </div>
+      {addingBook && (
+        <AddBookForm
+          userId={userId}
+          table={table}
+          onCancel={() => setAddingBook(false)}
+          onAdded={(book) => {
+            setBooks((current) => [...current, book])
+            setAddingBook(false)
+            setNotice('Book added to your library.')
+          }}
+        />
+      )}
       <div className="library-toolbar">
         <input
           type="search"
@@ -353,7 +943,6 @@ export default function AccountLibrary({ libraryKey }) {
       <p className="muted" style={{ textAlign: 'center' }}>
         Showing {shown.length} of {books.length} books
       </p>
-      {notice && <p style={{ color: 'tomato', textAlign: 'center' }}>{notice}</p>}
       {shown.length === 0 ? (
         <p className="muted" style={{ textAlign: 'center' }}>
           {books.length ? 'No books match these filters.' : 'No books are assigned to this account yet.'}
@@ -389,6 +978,14 @@ export default function AccountLibrary({ libraryKey }) {
           onSave={saveBook}
           onClose={() => setSelected(null)}
         />
+      )}
+        </>
+      )}
+      {section === 'values' && (
+        <BookValues books={books} onSelect={setSelected} />
+      )}
+      {section === 'releases' && (
+        <UpcomingReleases key={userId} userId={userId} />
       )}
     </div>
   )

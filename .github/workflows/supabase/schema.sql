@@ -31,6 +31,10 @@ create table public.kass_library (
   book_title text not null,
   book_summary text,
   book_author text,
+  chapter_count integer check (chapter_count >= 0),
+  chapter_count_source text,
+  chapter_count_checked_at date,
+  chapter_notes jsonb not null default '{}'::jsonb,
   isbn text,
   isbn13 text,
   asin text,
@@ -45,6 +49,10 @@ create table public.kass_library (
   cover_file_name text,
   cover_url text,
   book_current_value numeric,
+  estimated_value_min numeric check (estimated_value_min >= 0),
+  estimated_value_max numeric check (estimated_value_max >= estimated_value_min),
+  estimated_value_source text,
+  estimated_value_checked_at date,
   book_notes text,
   status text not null default 'unread' check (status in ('unread','reading','read')),
   my_rating smallint check (my_rating between 1 and 5)
@@ -59,6 +67,10 @@ create table public.kats_library (
   book_title text not null,
   book_summary text,
   book_author text,
+  chapter_count integer check (chapter_count >= 0),
+  chapter_count_source text,
+  chapter_count_checked_at date,
+  chapter_notes jsonb not null default '{}'::jsonb,
   isbn text,
   isbn13 text,
   asin text,
@@ -73,6 +85,10 @@ create table public.kats_library (
   cover_file_name text,
   cover_url text,
   book_current_value numeric,
+  estimated_value_min numeric check (estimated_value_min >= 0),
+  estimated_value_max numeric check (estimated_value_max >= estimated_value_min),
+  estimated_value_source text,
+  estimated_value_checked_at date,
   book_notes text,
   status text not null default 'unread' check (status in ('unread','reading','read')),
   my_rating smallint check (my_rating between 1 and 5)
@@ -110,6 +126,23 @@ create table public.list_items (
   added_at timestamptz not null default now(),
   primary key (list_id, book_id)
 );
+
+create table public.account_book_releases (
+  release_id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  book_title text not null,
+  book_author text,
+  isbn text,
+  date_ordered date,
+  ordered_from text,
+  release_date date,
+  special_edition boolean not null default false,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create index account_book_releases_owner_release_date_idx
+  on public.account_book_releases (user_id, release_date);
 
 create index books_title_idx on public.books (lower(title));
 create index books_categories_idx on public.books using gin (categories);
@@ -154,6 +187,7 @@ alter table public.lists      enable row level security;
 alter table public.list_items enable row level security;
 alter table public.kass_library enable row level security;
 alter table public.kats_library enable row level security;
+alter table public.account_book_releases enable row level security;
 
 -- Profiles: everyone signed in can see names; you can edit only your own name
 create policy "profiles readable" on public.profiles
@@ -187,6 +221,9 @@ create policy "kass reads and edits own library" on public.kass_library
 create policy "kats reads and edits own library" on public.kats_library
   for all to authenticated
   using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "users manage own book releases" on public.account_book_releases
+  for all to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy "own list items" on public.list_items
   for all to authenticated
   using (exists (select 1 from public.lists l
@@ -203,6 +240,7 @@ grant select, insert, update, delete on public.lists to authenticated;
 grant select, insert, update, delete on public.list_items to authenticated;
 grant select, insert, update, delete on public.kass_library to authenticated;
 grant select, insert, update, delete on public.kats_library to authenticated;
+grant select, insert, update, delete on public.account_book_releases to authenticated;
 grant usage, select on sequence public.kass_library_book_id_seq to authenticated;
 grant usage, select on sequence public.kats_library_book_id_seq to authenticated;
 alter table public.books add column ol_work_key text unique;

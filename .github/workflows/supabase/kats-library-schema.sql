@@ -93,6 +93,10 @@ alter table public.kass_library
 alter table public.kats_library
   add column if not exists goodreads_row integer,
   add column if not exists book_summary text,
+  add column if not exists chapter_count integer,
+  add column if not exists chapter_count_source text,
+  add column if not exists chapter_count_checked_at date,
+  add column if not exists chapter_notes jsonb not null default '{}'::jsonb,
   add column if not exists isbn text,
   add column if not exists isbn13 text,
   add column if not exists asin text,
@@ -104,7 +108,113 @@ alter table public.kats_library
   add column if not exists goodreads_date_added date,
   add column if not exists format text,
   add column if not exists cover_file_name text,
-  add column if not exists cover_url text;
+  add column if not exists cover_url text,
+  add column if not exists estimated_value_min numeric,
+  add column if not exists estimated_value_max numeric,
+  add column if not exists estimated_value_source text,
+  add column if not exists estimated_value_checked_at date;
+
+alter table public.kass_library
+  add column if not exists chapter_count integer,
+  add column if not exists chapter_count_source text,
+  add column if not exists chapter_count_checked_at date,
+  add column if not exists chapter_notes jsonb not null default '{}'::jsonb,
+  add column if not exists estimated_value_min numeric,
+  add column if not exists estimated_value_max numeric,
+  add column if not exists estimated_value_source text,
+  add column if not exists estimated_value_checked_at date;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.kass_library'::regclass
+      and conname = 'kass_library_chapter_count_check'
+  ) then
+    alter table public.kass_library
+      add constraint kass_library_chapter_count_check
+      check (chapter_count >= 0);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.kass_library'::regclass
+      and conname = 'kass_library_estimated_value_range_check'
+  ) then
+    alter table public.kass_library
+      add constraint kass_library_estimated_value_range_check
+      check (
+        (estimated_value_min is null or estimated_value_min >= 0)
+        and (estimated_value_max is null or estimated_value_max >= 0)
+        and (
+          estimated_value_min is null
+          or estimated_value_max is null
+          or estimated_value_max >= estimated_value_min
+        )
+      );
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.kats_library'::regclass
+      and conname = 'kats_library_chapter_count_check'
+  ) then
+    alter table public.kats_library
+      add constraint kats_library_chapter_count_check
+      check (chapter_count >= 0);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.kats_library'::regclass
+      and conname = 'kats_library_estimated_value_range_check'
+  ) then
+    alter table public.kats_library
+      add constraint kats_library_estimated_value_range_check
+      check (
+        (estimated_value_min is null or estimated_value_min >= 0)
+        and (estimated_value_max is null or estimated_value_max >= 0)
+        and (
+          estimated_value_min is null
+          or estimated_value_max is null
+          or estimated_value_max >= estimated_value_min
+        )
+      );
+  end if;
+end;
+$$;
+
+create table if not exists public.account_book_releases (
+  release_id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  book_title text not null,
+  book_author text,
+  isbn text,
+  date_ordered date,
+  ordered_from text,
+  release_date date,
+  special_edition boolean not null default false,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists account_book_releases_owner_release_date_idx
+  on public.account_book_releases (user_id, release_date);
+
+alter table public.account_book_releases enable row level security;
+grant select, insert, update, delete on public.account_book_releases to authenticated;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public' and tablename = 'account_book_releases'
+      and policyname = 'users manage own book releases'
+  ) then
+    create policy "users manage own book releases"
+      on public.account_book_releases for all to authenticated
+      using (user_id = (select auth.uid()))
+      with check (user_id = (select auth.uid()));
+  end if;
+end;
+$$;
 
 create unique index if not exists kass_library_user_goodreads_row_key
   on public.kass_library (user_id, goodreads_row)

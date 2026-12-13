@@ -194,7 +194,7 @@ export default function App() {
       ) : (
         view === 'personal' &&
         (currentProfile ? (
-          <AccountLibrary libraryKey={libraryKey} />
+          <AccountLibrary libraryKey={libraryKey} userId={session.user.id} />
         ) : (
           <p className="muted" style={{ textAlign: 'center' }}>
             Loading your account...
