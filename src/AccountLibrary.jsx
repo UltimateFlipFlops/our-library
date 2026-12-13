@@ -101,6 +101,36 @@ function PersonalDetails({ book, onSave, onClose }) {
             {book.format}
           </p>
           <div className="research-links">
+            {book.asin && (
+              <a
+                className="identifier-link"
+                href={`https://www.amazon.com/dp/${encodeURIComponent(book.asin)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View ASIN
+              </a>
+            )}
+            {book.isbn && (
+              <a
+                className="identifier-link"
+                href={`https://books.google.com/books?vid=ISBN${encodeURIComponent(book.isbn)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View ISBN
+              </a>
+            )}
+            {book.isbn13 && (
+              <a
+                className="identifier-link"
+                href={`https://books.google.com/books?vid=ISBN${encodeURIComponent(book.isbn13)}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View ISBN-13
+              </a>
+            )}
             <a
               href={`https://www.google.com/search?q=${encodeURIComponent(
                 `${book.book_title} ${book.book_author || ''} ${book.isbn13 || book.isbn || ''} used book price`
@@ -174,13 +204,15 @@ function PersonalDetails({ book, onSave, onClose }) {
               )}
             </div>
           )}
-          {book.shelves?.length > 0 && (
+          {book.shelves?.filter((shelf) => shelf.toLocaleLowerCase() !== 'read').length > 0 && (
             <div className="chips">
-              {book.shelves.map((shelf) => (
+              {book.shelves
+                .filter((shelf) => shelf.toLocaleLowerCase() !== 'read')
+                .map((shelf) => (
                 <span className="chip" key={shelf}>
                   {shelf}
                 </span>
-              ))}
+                ))}
             </div>
           )}
           <div className="my-shelf">
@@ -252,9 +284,10 @@ function PersonalDetails({ book, onSave, onClose }) {
                     min="0"
                     step="0.01"
                     value={estimate.minimum}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setEstimateMessage('')
                       setEstimate((current) => ({ ...current, minimum: event.target.value }))
-                    }
+                    }}
                   />
                 </label>
                 <label>
@@ -264,9 +297,10 @@ function PersonalDetails({ book, onSave, onClose }) {
                     min="0"
                     step="0.01"
                     value={estimate.maximum}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      setEstimateMessage('')
                       setEstimate((current) => ({ ...current, maximum: event.target.value }))
-                    }
+                    }}
                   />
                 </label>
               </div>
@@ -274,18 +308,20 @@ function PersonalDetails({ book, onSave, onClose }) {
                 type="url"
                 placeholder="Estimate source URL"
                 value={estimate.source}
-                onChange={(event) =>
+                onChange={(event) => {
+                  setEstimateMessage('')
                   setEstimate((current) => ({ ...current, source: event.target.value }))
-                }
+                }}
               />
               <label>
                 Checked on
                 <input
                   type="date"
                   value={estimate.checkedAt}
-                  onChange={(event) =>
+                  onChange={(event) => {
+                    setEstimateMessage('')
                     setEstimate((current) => ({ ...current, checkedAt: event.target.value }))
-                  }
+                  }}
                 />
               </label>
               <button
@@ -302,17 +338,22 @@ function PersonalDetails({ book, onSave, onClose }) {
                     return
                   }
                   setEstimateMessage('')
-                  await onSave(book, {
+                  const saved = await onSave(book, {
                     estimated_value_min: minimum,
                     estimated_value_max: maximum,
                     estimated_value_source: estimate.source.trim() || null,
                     estimated_value_checked_at: estimate.checkedAt || null,
                   })
+                  setEstimateMessage(saved ? 'Value range saved.' : '')
                 }}
               >
                 Save estimate
               </button>
-              {estimateMessage && <span role="alert">{estimateMessage}</span>}
+              {estimateMessage && (
+                <span role={estimateMessage === 'Value range saved.' ? 'status' : 'alert'}>
+                  {estimateMessage}
+                </span>
+              )}
             </div>
             <label className="shelf-field">
               My notes
@@ -778,12 +819,13 @@ export default function AccountLibrary({ libraryKey, userId }) {
       setNotice(
         `Couldn't save this book${saveError ? `: ${saveError.message}` : ': no row was updated.'}`
       )
-      return
+      return false
     }
     setBooks((current) =>
       current.map((item) => (item.book_id === book.book_id ? data : item))
     )
     setSelected((current) => (current?.book_id === book.book_id ? data : current))
+    return true
   }
 
   const hasFilters = query || shelf || format || status || ratingMin

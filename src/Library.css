@@ -92,6 +92,14 @@ html body #root {
 .chapter-notes { margin-top: 10px; }
 .research-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0; }
 .research-links a { color: #b7a5ff; }
+.research-links .identifier-link {
+  display: inline-block;
+  padding: 5px 9px;
+  border: 1px solid rgba(183, 165, 255, 0.45);
+  border-radius: 6px;
+  text-decoration: none;
+}
+.research-links .identifier-link:hover { background: rgba(183, 165, 255, 0.12); }
 
 .book-grid {
   display: grid;
