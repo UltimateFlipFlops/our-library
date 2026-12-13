@@ -1,4 +1,4 @@
-# Our Library
+# KK's Library
 
 A React app for browsing a shared book catalogue, tracking personal reading,
 managing lists, and checking books out. The database is Supabase.
@@ -15,8 +15,11 @@ book or user data is seeded.
 2. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_PUBLISHABLE_KEY` from the new project's API settings.
    Never put a `service_role` or secret key in this frontend app.
-3. Create user accounts in the new project's Authentication dashboard. The
-   database trigger creates each user's profile with the `member` role.
+3. Users can choose **Create a new account** on the app's sign-in screen and
+   register with an email and password (at least 6 characters). The database
+   trigger creates each user's profile with the `member` role. If email
+   confirmation is enabled, add `https://bbleechh.github.io/kk-library/` to
+   Supabase Authentication's allowed redirect URLs.
 4. To designate an administrator, promote that account's profile in the SQL
    Editor after the user has registered:
 
