@@ -20,19 +20,27 @@ initial photo-derived title records.
    used by the app. Apply it once to a fresh database.
    `user_books` keeps per-user reading status, rating, read date, current value,
    and notes.
-2. Run [`.github/workflows/supabase/seed-book-titles.sql`](.github/workflows/supabase/seed-book-titles.sql)
+2. Run [`.github/workflows/supabase/kats-library-schema.sql`](.github/workflows/supabase/kats-library-schema.sql)
+   to create or upgrade the account-isolated `kats_library` and `kass_library`
+   tables. The migration adds the Goodreads fields and applies per-account RLS.
+3. Run [`.github/workflows/supabase/seed-book-titles.sql`](.github/workflows/supabase/seed-book-titles.sql)
    to add the initial inventory. It skips existing title/author matches and
    can also be run against the current database without duplicating migrated
    rows.
-3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
+4. Run [`.github/workflows/supabase/seed-kats-library.sql`](.github/workflows/supabase/seed-kats-library.sql)
+   to import the 203 rows from the Goodreads workbook into Kats's private
+   table. Replace `KATS_ACCOUNT_EMAIL` with the exact email for Kats's existing
+   Supabase Auth account. The separate `kass_library` table is not populated
+   by this script.
+5. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and
    `VITE_SUPABASE_PUBLISHABLE_KEY` from the connected project's API settings.
    Never put a `service_role` or secret key in this frontend app.
-4. Users can choose **Create a new account** on the app's sign-in screen and
+6. Users can choose **Create a new account** on the app's sign-in screen and
    register with an email and password (at least 6 characters). The database
    trigger creates each user's profile with the `member` role. If email
    confirmation is enabled, add `https://bbleechh.github.io/kk-library/` to
    Supabase Authentication's allowed redirect URLs.
-5. To designate an administrator, promote that account's profile in the SQL
+7. To designate an administrator, promote that account's profile in the SQL
    Editor after the user has registered:
 
    ```sql
@@ -43,7 +51,7 @@ initial photo-derived title records.
    );
    ```
 
-6. Install dependencies and run the app:
+8. Install dependencies and run the app:
 
    ```sh
    npm install
@@ -60,17 +68,20 @@ Settings → Secrets and variables → Actions → Variables. The publishable ke
 intended for frontend use; database access must be protected by Supabase Row
 Level Security policies.
 
-## Shelf photos
+## Book images and imports
 
-Enhanced copies of the four supplied photos are in
-[`data/reference-images/enhanced/`](data/reference-images/enhanced/). Originals
-were left unchanged. [`data/book-titles.csv`](data/book-titles.csv) contains
-48 readable title candidates with their source image and confidence marker.
-After promoting an account to admin, open **Import**, choose **Load extracted
-shelf titles**, then **Start import**. The importer looks up covers, summaries,
-and categories and enriches title-only records already migrated from the
-legacy table rather than creating duplicate entries. Review any weak matches
-in the import log.
+The Goodreads export import script maps the main worksheet's headers to the
+same semantic fields in `kats_library`: title, author, ISBN/ISBN-13, ASIN,
+pages, average rating, publication date, shelves, started/read/added dates,
+and format. Read status is initialized from the `Shelves` values.
+
+The matching covers are in [`public/covers/kats/`](public/covers/kats/). Each
+cover's basename is exactly its crosswalk `New File Name`; row-number folders
+preserve all editions where that name repeats. The seed SQL stores absolute
+GitHub Pages image URLs, so deploy the repository assets before expecting
+covers to load in the app. **My library** reads the signed-in user's rows from
+`kats_library` or `kass_library` under row-level security; **Shared catalogue**
+continues to use the normalized shared catalogue tables.
 
 ## Build and lint
 

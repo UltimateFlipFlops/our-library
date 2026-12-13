@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase, supabaseConfigured } from './supabaseClient'
+import AccountLibrary from './AccountLibrary'
 import Library from './Library'
 import Recommended from './Recommended'
 import Import from './Import'
@@ -7,7 +8,7 @@ import Import from './Import'
 export default function App() {
   const [session, setSession] = useState(null)
   const [isAdmin, setIsAdmin] = useState(false)
-  const [view, setView] = useState('library')
+  const [view, setView] = useState('personal')
   const [openBookId, setOpenBookId] = useState(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -152,11 +153,13 @@ export default function App() {
     <div style={{ width: '100%', maxWidth: 1600, margin: '2rem auto', padding: '0 1rem', boxSizing: 'border-box' }}>
       <h1>KK's Library</h1>
       <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 16 }}>
-        <button onClick={() => go('library')}>Library</button>
+        <button onClick={() => go('personal')}>My library</button>
+        <button onClick={() => go('library')}>Shared catalogue</button>
         <button onClick={() => go('recommended')}>Recommended</button>
         {isAdmin && <button onClick={() => go('import')}>Import</button>}
         <button onClick={() => supabase.auth.signOut()}>Sign out</button>
       </div>
+      {view === 'personal' && <AccountLibrary />}
       {view === 'library' && <Library userId={session.user.id} openBookId={openBookId} />}
       {view === 'recommended' && (
         <Recommended userId={session.user.id} onOpen={openBook} />
