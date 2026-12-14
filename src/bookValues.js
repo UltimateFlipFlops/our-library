@@ -6,8 +6,17 @@ export function isNotApplicableBookFormat(format) {
   return ['kindle edition', 'ebook', 'e-book'].includes(format?.trim().toLocaleLowerCase())
 }
 
-export function hasCompleteEstimate(book) {
-  return book.estimated_value_min != null && book.estimated_value_max != null
+export function getBookValueRange(book) {
+  if (book.estimated_value_min != null && book.estimated_value_max != null) {
+    return {
+      minimum: Number(book.estimated_value_min),
+      maximum: Number(book.estimated_value_max),
+    }
+  }
+  if (isNotApplicableBookFormat(book.format)) {
+    return { minimum: 0, maximum: 0 }
+  }
+  return null
 }
 
 export function summarizeBookValues(books, groupBy) {
@@ -24,19 +33,20 @@ export function summarizeBookValues(books, groupBy) {
       labels = [book[groupBy] || `No ${groupBy}`]
     }
 
-    if (hasCompleteEstimate(book)) {
+    const range = getBookValueRange(book)
+    if (range) {
       total.valued += 1
-      total.minimum += Number(book.estimated_value_min)
-      total.maximum += Number(book.estimated_value_max)
+      total.minimum += range.minimum
+      total.maximum += range.maximum
     }
 
     for (const label of labels) {
       const group = groups.get(label) || { books: 0, valued: 0, minimum: 0, maximum: 0 }
       group.books += 1
-      if (hasCompleteEstimate(book)) {
+      if (range) {
         group.valued += 1
-        group.minimum += Number(book.estimated_value_min)
-        group.maximum += Number(book.estimated_value_max)
+        group.minimum += range.minimum
+        group.maximum += range.maximum
       }
       groups.set(label, group)
     }
@@ -49,7 +59,6 @@ export function summarizeBookValues(books, groupBy) {
       .map(([label, group]) => ({
         label,
         ...group,
-        notApplicable: groupBy === 'format' && isNotApplicableBookFormat(label),
       })),
   }
 }

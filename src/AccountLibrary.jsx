@@ -3,8 +3,7 @@ import { supabase } from './supabaseClient'
 import { Cover } from './Library'
 import {
   displayBookFormat,
-  hasCompleteEstimate,
-  isNotApplicableBookFormat,
+  getBookValueRange,
   summarizeBookValues,
 } from './bookValues'
 import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
@@ -523,33 +522,34 @@ function BookValues({ books, onSelect }) {
           {groups.map((group) => (
             <article className="value-card" key={group.label}>
               <h3>{group.label}</h3>
-              <p>{group.books} books · {group.valued} with complete estimates</p>
+              <p>{group.books} books · {group.valued} with numeric values</p>
               <strong>
                 {group.valued
                   ? `${formatMoney(group.minimum)}–${formatMoney(group.maximum)}`
-                  : group.notApplicable
-                    ? 'N/A'
-                    : 'No estimates yet'}
+                  : 'No estimates yet'}
               </strong>
             </article>
           ))}
         </div>
       )}
       <div className="value-book-list">
-        {filtered.map((book) => (
-          <button type="button" key={book.book_id} onClick={() => onSelect(book)}>
-            <span>{book.book_title}</span>
-            <span>
-              {hasCompleteEstimate(book)
-                ? `${formatMoney(Number(book.estimated_value_min))}–${formatMoney(Number(book.estimated_value_max))}`
-                : isNotApplicableBookFormat(book.format) ? 'N/A' : 'No estimate'}
-            </span>
-          </button>
-        ))}
+        {filtered.map((book) => {
+          const range = getBookValueRange(book)
+          return (
+            <button type="button" key={book.book_id} onClick={() => onSelect(book)}>
+              <span>{book.book_title}</span>
+              <span>
+                {range
+                  ? `${formatMoney(range.minimum)}–${formatMoney(range.maximum)}`
+                  : 'No estimate'}
+              </span>
+            </button>
+          )
+        })}
       </div>
       <article className="value-card value-total">
         <h3>Total estimated value range</h3>
-        <p>{total.valued} of {filtered.length} matching books have complete estimates.</p>
+        <p>{total.valued} of {filtered.length} matching books have numeric values.</p>
         <strong>{formatMoney(total.minimum)}–{formatMoney(total.maximum)}</strong>
       </article>
     </section>
