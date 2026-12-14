@@ -68,6 +68,7 @@ html body #root {
 .release-card h3 { margin: 0 0 6px; font-size: 15px; }
 .value-card p,
 .release-card p { margin: 5px 0; }
+.value-total { margin-top: 16px; }
 .value-book-list,
 .release-list { display: grid; gap: 6px; margin-top: 1rem; }
 .value-book-list button,

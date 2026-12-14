@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 import { Cover } from './Library'
+import {
+  displayBookFormat,
+  hasCompleteEstimate,
+  isNotApplicableBookFormat,
+  summarizeBookValues,
+} from './bookValues'
 import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
 import './Library.css'
 
@@ -468,30 +474,16 @@ function BookValues({ books, onSelect }) {
   const [shelf, setShelf] = useState('')
   const [status, setStatus] = useState('')
   const [groupBy, setGroupBy] = useState('format')
-  const formats = [...new Set(books.map((book) => book.format).filter(Boolean))].sort()
+  const formats = [...new Set(
+    books.map((book) => displayBookFormat(book.format)).filter(Boolean)
+  )].sort()
   const shelves = [...new Set(books.flatMap((book) => book.shelves || []))].sort()
   const filtered = books.filter((book) =>
-    (!format || book.format === format) &&
+    (!format || displayBookFormat(book.format) === format) &&
     (!shelf || (book.shelves || []).includes(shelf)) &&
     (!status || book.status === status)
   )
-  const groups = new Map()
-  for (const book of filtered) {
-    const labels = groupBy === 'shelf'
-      ? (book.shelves?.length ? book.shelves : ['No shelf'])
-      : [book[groupBy] || `No ${groupBy}`]
-    for (const label of labels) {
-      const group = groups.get(label) || { books: 0, valued: 0, minimum: 0, maximum: 0 }
-      group.books += 1
-      if (book.estimated_value_min !== null && book.estimated_value_min !== undefined &&
-          book.estimated_value_max !== null && book.estimated_value_max !== undefined) {
-        group.valued += 1
-        group.minimum += Number(book.estimated_value_min)
-        group.maximum += Number(book.estimated_value_max)
-      }
-      groups.set(label, group)
-    }
-  }
+  const { groups, total } = summarizeBookValues(filtered, groupBy)
   const formatMoney = (value) => `$${value.toFixed(2)}`
 
   return (
@@ -503,7 +495,9 @@ function BookValues({ books, onSelect }) {
       <div className="library-toolbar">
         <select value={format} onChange={(event) => setFormat(event.target.value)}>
           <option value="">All formats</option>
-          {formats.map((item) => <option value={item} key={item}>{item}</option>)}
+          {formats.map((item) => (
+            <option value={item} key={item}>{displayBookFormat(item)}</option>
+          ))}
         </select>
         <select value={shelf} onChange={(event) => setShelf(event.target.value)}>
           <option value="">All shelves</option>
@@ -522,18 +516,20 @@ function BookValues({ books, onSelect }) {
         </select>
       </div>
       <p className="muted">Matching books: {filtered.length}</p>
-      {groups.size === 0 ? (
+      {groups.length === 0 ? (
         <p className="muted">No books match these filters.</p>
       ) : (
         <div className="values-grid">
-          {[...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([label, group]) => (
-            <article className="value-card" key={label}>
-              <h3>{label}</h3>
+          {groups.map((group) => (
+            <article className="value-card" key={group.label}>
+              <h3>{group.label}</h3>
               <p>{group.books} books · {group.valued} with complete estimates</p>
               <strong>
                 {group.valued
                   ? `${formatMoney(group.minimum)}–${formatMoney(group.maximum)}`
-                  : 'No estimates yet'}
+                  : group.notApplicable
+                    ? 'N/A'
+                    : 'No estimates yet'}
               </strong>
             </article>
           ))}
@@ -544,13 +540,18 @@ function BookValues({ books, onSelect }) {
           <button type="button" key={book.book_id} onClick={() => onSelect(book)}>
             <span>{book.book_title}</span>
             <span>
-              {book.estimated_value_min != null && book.estimated_value_max != null
+              {hasCompleteEstimate(book)
                 ? `${formatMoney(Number(book.estimated_value_min))}–${formatMoney(Number(book.estimated_value_max))}`
-                : 'No estimate'}
+                : isNotApplicableBookFormat(book.format) ? 'N/A' : 'No estimate'}
             </span>
           </button>
         ))}
       </div>
+      <article className="value-card value-total">
+        <h3>Total estimated value range</h3>
+        <p>{total.valued} of {filtered.length} matching books have complete estimates.</p>
+        <strong>{formatMoney(total.minimum)}–{formatMoney(total.maximum)}</strong>
+      </article>
     </section>
   )
 }

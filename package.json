@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "import:once": "node tools/drop-import.mjs",
     "import:watch": "node tools/drop-import.mjs --watch",
+    "test": "node --test tools/*.test.mjs",
     "test:drop-import": "node --test tools/drop-import.test.mjs"
   },
   "dependencies": {
