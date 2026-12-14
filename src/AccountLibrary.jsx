@@ -6,6 +6,7 @@ import {
   getBookValueRange,
   summarizeBookValues,
 } from './bookValues'
+import { findGoogleBooksCovers } from './googleBooks'
 import { LIBRARY_COLUMNS as COLUMNS, TABLE_BY_LIBRARY } from './librarySchema'
 import './Library.css'
 
@@ -36,6 +37,12 @@ function PersonalDetails({ book, onSave, onClose }) {
   const [chapter, setChapter] = useState('')
   const [pdfLink, setPdfLink] = useState(null)
   const [pdfError, setPdfError] = useState(null)
+  const [coverSearch, setCoverSearch] = useState({
+    loading: false,
+    results: [],
+    error: '',
+    message: '',
+  })
   const [estimate, setEstimate] = useState({
     minimum: book.estimated_value_min ?? '',
     maximum: book.estimated_value_max ?? '',
@@ -44,6 +51,33 @@ function PersonalDetails({ book, onSave, onClose }) {
   })
   const [estimateMessage, setEstimateMessage] = useState('')
   const chapterNotes = book.chapter_notes || {}
+  const googleBooksApiKey = import.meta.env.VITE_GOOGLE_BOOKS_API_KEY
+
+  async function searchGoogleBooks() {
+    setCoverSearch({ loading: true, results: [], error: '', message: '' })
+    try {
+      const results = await findGoogleBooksCovers(book, googleBooksApiKey)
+      setCoverSearch({
+        loading: false,
+        results,
+        error: results.length ? '' : 'No Google Books covers matched. Try adding an ISBN.',
+        message: '',
+      })
+    } catch (error) {
+      setCoverSearch({ loading: false, results: [], error: error.message, message: '' })
+    }
+  }
+
+  async function selectGoogleBooksCover(result) {
+    setCoverSearch((current) => ({ ...current, loading: true, error: '', message: '' }))
+    const saved = await onSave(book, { cover_url: result.thumbnail })
+    setCoverSearch({
+      loading: false,
+      results: [],
+      error: saved ? '' : 'Could not save this cover.',
+      message: saved ? 'Cover updated from Google Books.' : '',
+    })
+  }
 
   useEffect(() => {
     const onKey = (event) => event.key === 'Escape' && onClose()
@@ -65,6 +99,49 @@ function PersonalDetails({ book, onSave, onClose }) {
           <h2>{book.book_title}</h2>
           <p className="muted">{book.book_author || 'Unknown author'}</p>
           <p>{book.book_summary || <span className="muted">No summary available</span>}</p>
+          <div className="cover-lookup">
+            <button
+              type="button"
+              onClick={searchGoogleBooks}
+              disabled={coverSearch.loading || !googleBooksApiKey}
+            >
+              {!googleBooksApiKey
+                ? 'Google Books API key required'
+                : coverSearch.loading
+                  ? 'Searching...'
+                  : book.cover_url ? 'Find a different cover' : 'Find cover with Google Books'}
+            </button>
+            {!googleBooksApiKey && (
+              <p className="muted">
+                Add a restricted VITE_GOOGLE_BOOKS_API_KEY to local or GitHub Pages settings to enable cover lookup.
+              </p>
+            )}
+            {coverSearch.error && <p role="alert" className="form-error">{coverSearch.error}</p>}
+            {coverSearch.message && <p role="status" className="form-message">{coverSearch.message}</p>}
+            {coverSearch.results.length > 0 && (
+              <div className="cover-results" aria-label="Google Books cover results">
+                {coverSearch.results.map((result) => (
+                  <article className="cover-result" key={result.id}>
+                    <img src={result.thumbnail} alt="" loading="lazy" />
+                    <div>
+                      <strong>{result.title}</strong>
+                      {result.authors.length > 0 && (
+                        <span className="muted">{result.authors.join(', ')}</span>
+                      )}
+                      {result.publisher && <span className="muted">{result.publisher}</span>}
+                      <button
+                        type="button"
+                        onClick={() => selectGoogleBooksCover(result)}
+                        disabled={coverSearch.loading}
+                      >
+                        Use this cover
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </div>
           {book.book_pdf_path && (
             <div className="shelf-field">
               <button

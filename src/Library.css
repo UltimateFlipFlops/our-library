@@ -101,6 +101,19 @@ html body #root {
   text-decoration: none;
 }
 .research-links .identifier-link:hover { background: rgba(183, 165, 255, 0.12); }
+.cover-lookup { display: grid; gap: 8px; margin: 12px 0; }
+.cover-results { display: grid; gap: 8px; }
+.cover-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+}
+.cover-result img { width: 48px; max-height: 72px; object-fit: contain; }
+.cover-result > div { display: grid; gap: 5px; }
+.cover-result button { justify-self: start; }
 
 .book-grid {
   display: grid;
